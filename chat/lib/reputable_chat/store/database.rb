@@ -15,6 +15,9 @@ module ReputableChat
       NONCE_TTL       = 300   # seconds a login challenge stays usable
       CLOCK_SKEW      = 120   # tolerated drift on a signed timestamp
 
+      # What deleting the database file costs, said wherever that is advised.
+      VAULTS_GO_TOO = "Vaults go with it, so everybody's private settings and friend lists start over too."
+
       attr_reader :db
 
       def initialize(url)
@@ -174,6 +177,25 @@ module ReputableChat
         @db[:meta].insert_conflict(:replace).insert(key: "chain_cursor", value: cursor.to_s)
       end
 
+      class AnotherGenesis < StandardError; end
+
+      # Refuses a copy of a chain built on any genesis but this one, and says
+      # which file to delete. The read cursor counts another chain's records,
+      # so carrying on would skip this one's without a word. A genesis is the
+      # only record that acknowledges nothing, and in canonical form ack is
+      # its first field.
+      def refuse_another_genesis(genesis_hash)
+        other = @db[:records].where(kind: "identity").where(Sequel.like(:payload, '{"ack":[],%'))
+                             .exclude(hash: genesis_hash).get(:hash)
+        return unless other
+
+        raise AnotherGenesis,
+              "#{location} was built on another genesis record, #{other}; this server runs " \
+              "#{genesis_hash}. Nothing on the old chain carries over, so stop the server, delete " \
+              "that file and start it again; an empty database is created in its place. " \
+              "#{VAULTS_GO_TOO}"
+      end
+
       # --- vaults -------------------------------------------------------------
       #
       # The read path takes no pubkey -- the route uses the session's -- so
@@ -216,8 +238,7 @@ module ReputableChat
               "longer exists, and they acknowledge a genesis record that has been " \
               "regenerated. Nothing has been published yet, so stop the server, delete " \
               "that file and start it again; an empty database is created in its place. " \
-              "Vaults go with it, so everybody's private settings and friend lists start " \
-              "over too."
+              "#{VAULTS_GO_TOO}"
       end
 
       def location

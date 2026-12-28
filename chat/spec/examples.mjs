@@ -117,17 +117,19 @@ for (const r of recs) {
   const mine = recs.filter((x) => hist.has(x.hash) && account(x) === acct);
   const first = recs.find((x) => account(x) === acct && !x.p.id);
   let confirmed = { "key-change": first?.p.pubkey, "master-key-change": first?.p.mpubkey };
-  let tentative = new Set();
+  let tentative = [];
   for (const x of mine) {                           // the file lists records in the order made
     if (x.p.kind === "quorum") for (const t of x.p.target ?? []) {
       const named = by.get(t);
       if (!named || account(named) !== acct || !KEY_KINDS.includes(named.p.kind)) continue;
       confirmed = { ...confirmed, [named.p.kind]: named.p.body };
-      tentative = new Set();                        // a quorum voids every change tentative then
+      // Of the changes to that key, rivals are void and earlier ones obsolete;
+      // one made after the named change stays tentative.
+      tentative = tentative.filter((c) => c.p.kind !== named.p.kind || history(c).has(named.hash));
     }
-    if (KEY_KINDS.includes(x.p.kind)) tentative.add(x.p.body);
+    if (KEY_KINDS.includes(x.p.kind)) tentative.push(x);
   }
-  const allowed = new Set([...Object.values(confirmed), ...tentative].filter(Boolean));
+  const allowed = new Set([...Object.values(confirmed), ...tentative.map((c) => c.p.body)].filter(Boolean));
   if (r.signer && !allowed.has(r.signer))
     say(`${short(r.hash)} signs with ${names[r.signer]}, which is neither confirmed nor tentative`);
 
@@ -140,6 +142,28 @@ for (const r of recs) {
       (beforeAny.includes(r.signer) && changes.some((x) => x.p.body !== r.signer &&
         x.p.kind === (r.p.mpubkey === r.signer ? "master-key-change" : "key-change")))))
     contests.push(`${short(r.hash)} ${names[r.signer]}`);
+}
+
+// --- quorums ------------------------------------------------------------------
+//
+// The account posts its own quorum; an adjudicator only endorses. Another
+// account may only once six heartbeats of one author hold every endorsement.
+
+const HEARTBEATS_BEFORE_OTHERS = 6;
+for (const r of recs) if (r.p.kind === "quorum") {
+  const hist = history(r);
+  const endorsements = r.p.endorse ?? [];
+  // A compromised notice is about the account of the records it names.
+  const subject = (x) => x.p.kind === "compromised" ? subject(by.get(x.p.target[0])) : account(x);
+  const subjects = new Set((r.p.target ?? []).map((t) => by.get(t)).filter(Boolean).map(subject));
+  if (subjects.size !== 1) say(`${short(r.hash)} is a quorum about ${subjects.size} accounts`);
+  if (subjects.has(account(r))) continue;
+
+  const held = {};
+  for (const x of recs) if (hist.has(x.hash) && x.p.type.startsWith("reputablechat:heartbeat:") &&
+      endorsements.every((e) => history(x).has(e))) held[account(x)] = (held[account(x)] ?? 0) + 1;
+  if (!Object.values(held).some((n) => n >= HEARTBEATS_BEFORE_OTHERS))
+    say(`${short(r.hash)} is a quorum its own account did not post`);
 }
 
 // --- attestations -------------------------------------------------------------

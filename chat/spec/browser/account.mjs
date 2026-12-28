@@ -6,7 +6,7 @@
 // argument that made the picture disappear, which is the bug it was written to
 // catch and did not.
 import { chromium } from "playwright-core";
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const BASE = process.argv[2];
@@ -17,7 +17,10 @@ function chromiumPath() {
   const build = readdirSync(root).filter((name) => name.startsWith("chromium-")).sort().pop();
   if (!build) throw new Error(`no chromium under ${root}`);
 
-  return join(root, build, "chrome-linux", "chrome");
+  // Newer builds unpack into chrome-linux64.
+  const found = ["chrome-linux64", "chrome-linux"].map((dir) => join(root, build, dir, "chrome")).find(existsSync);
+  if (!found) throw new Error(`no chrome binary under ${join(root, build)}`);
+  return found;
 }
 
 const results = {};
@@ -101,6 +104,20 @@ try {
   await page.waitForSelector("#profile-view:not(.hidden)", { timeout: 10_000 });
   results.friend_profile_name = (await page.locator("#profile-name").textContent()).trim();
   results.friend_bucket = (await page.locator("#profile-bucket").textContent()).trim();
+
+  // --- giving up the handle ----------------------------------------------
+  await page.click("#profile-close");
+  await page.click("#my-profile");
+  await page.fill("#my-username", "");
+  await page.fill("#my-message", "still here");
+  await page.click("#profile-save");
+  await page.waitForFunction(
+    () => document.querySelector("#profile-status").textContent.trim().length > 0,
+    null, { timeout: 30_000 },
+  );
+  results.saved_without_a_handle = (await page.locator("#profile-status").textContent()).trim();
+  results.my_account = await page.inputValue("#my-key");
+  results.me_without_a_handle = (await page.locator("#me").textContent()).trim();
 } catch (error) {
   results.error = `${error}`;
 } finally {

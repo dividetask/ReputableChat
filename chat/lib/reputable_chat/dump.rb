@@ -35,8 +35,8 @@ module ReputableChat
 
     def short(id) = id.to_s[0, SHORT]
 
-    # Names come from the signed identity declarations, newest last, so an
-    # account that has published none simply has no name.
+    # Names come from the signed identity declarations, newest last. A handle is
+    # optional, so an account may have declared itself and still have no name.
     #
     # Seeded from the genesis record, which is itself an identity declaration
     # and the one that is never in the database. The genesis account is named
@@ -74,7 +74,9 @@ module ReputableChat
 
     def number(hash) = (@numbers ||= @db[:records].select(:id, :hash).to_h { |r| [r[:hash], r[:id]] })[hash]
 
-    def named(account) = "#{short(account)} #{names[account] || '(no declaration)'}"
+    def named(account)
+      "#{short(account)} #{names.fetch(account, '(no declaration)') || '(no handle)'}"
+    end
 
     # Not an endless def: a trailing `rescue` on one binds to the class body
     # instead of the method, which quietly puts every later definition inside

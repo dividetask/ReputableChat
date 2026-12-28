@@ -1,7 +1,7 @@
 // Exercises public/js/names.js and prints the results for the Ruby side.
 import {
   resolveNames, recordSighting, forget, prune, merge, suffixOf,
-  rememberFriend, forgetFriend, refreshFriendHandle, normalizeFriends,
+  rememberFriend, forgetFriend, refreshFriendHandle, normalizeFriends, nameless,
 } from "../public/js/names.js";
 
 const A = "a".repeat(64);
@@ -78,6 +78,12 @@ console.log(JSON.stringify({
   rename_restarts_seniority: recordSighting(
     [{ account: A, handle: "Joe", at: 1 }], A, "Bob", 50,
   ),
+  nameless: [nameless(A), nameless(B)],
+  dropping_a_handle_ends_the_sighting: recordSighting([{ account: A, handle: "Joe", at: 1 }], A, null, 50),
+  dropping_and_retaking_a_handle: refreshFriendHandle(
+    refreshFriendHandle([{ account: A, handle: "Joe", at: 1 }], A, null, 50), A, "Joe", 60,
+  ),
+  a_friend_not_seen_yet_keeps_the_claim: refreshFriendHandle([{ account: A, handle: "Joe", at: 1 }], A, undefined, 50),
   same_handle_keeps_seniority: recordSighting(
     [{ account: A, handle: "Joe", at: 1 }], A, "Joe", 50,
   ),

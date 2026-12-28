@@ -661,7 +661,7 @@ async function publishIfDue() {
 
 async function loadOwnIdentity() {
   const { identity: blob } = await api(`/api/identity/${state.me.account}`);
-  state.profile = profileOf(parseRecord(blob)) || { handle: "anonymous", bio: "", icon: null };
+  state.profile = profileOf(parseRecord(blob)) || { handle: null, bio: "", icon: null };
 }
 
 // Walks outward from the viewer, fetching a whole hop per request. Bounded by
@@ -762,13 +762,18 @@ async function enterChat() {
   await loadNetwork();
   rebuildSession();
 
-  $("me").textContent = `${state.profile.handle} · ${fingerprint(state.me.account)}`;
+  showOwnName();
   refreshMessages();
   setInterval(refreshMessages, 4000);
   // Local first, pushed on a timer. The interval is the server's advice, and
   // it bounds how much a dying tab can lose rather than how often anything is
   // allowed to happen.
   setInterval(() => pushVault().catch(() => {}), (state.limits?.vault_sync_seconds || 3600) * 1000);
+}
+
+function showOwnName() {
+  const id = fingerprint(state.me.account);
+  $("me").textContent = state.profile.handle ? `${state.profile.handle} · ${id}` : id;
 }
 
 async function refreshMessages() {
@@ -853,11 +858,11 @@ function render(messages) {
 
     const row = document.createElement("div");
     row.className = `msg ${bucket}`;
-    // Waiting on the author's adjudicators (rules, section 8): shown, and
-    // marked as not settled.
+    // The state is this record's own, never its author's: a disputed account's
+    // other messages stand (rules, section 8). Shown, and marked as not settled.
     if (message.state === "disputed") {
       row.classList.add("disputed");
-      row.title = "Disputed: this account's records wait on its adjudicators.";
+      row.title = "Disputed: this message conflicts with another record, or relies on one that does.";
     }
     row.id = domId(message.hash);
 
@@ -1129,7 +1134,7 @@ function recomputeNames() {
 
 function displayName(account) {
   const resolved = state.names?.[account];
-  if (!resolved) return state.profiles?.get(account)?.handle || "someone";
+  if (!resolved) return state.profiles?.get(account)?.handle || names.nameless(account);
 
   return resolved.suffix ? `${resolved.handle} ${resolved.suffix}` : resolved.handle;
 }
@@ -1175,8 +1180,8 @@ function recordSightings(messages) {
       continue;
     }
 
-    const handle = state.profiles?.get(author)?.handle;
-    if (handle) seen = names.recordSighting(seen, author, handle, Math.floor(Date.now() / 1000));
+    const profile = state.profiles?.get(author);
+    if (profile) seen = names.recordSighting(seen, author, profile.handle, now());
   }
 
   seen = names.prune(seen, state.limits?.seen_entries);
@@ -1187,8 +1192,7 @@ function recordSightings(messages) {
   const friendsBefore = state.friendList;
   let friends = state.friendList;
   for (const entry of friendsBefore) {
-    const handle = state.profiles?.get(entry.account)?.handle;
-    if (handle) friends = names.refreshFriendHandle(friends, entry.account, handle, now());
+    friends = names.refreshFriendHandle(friends, entry.account, state.profiles?.get(entry.account)?.handle, now());
   }
 
   if (seen === before && friends === friendsBefore) return;
@@ -1350,7 +1354,7 @@ function showPanel(id) {
 function showProfile(account) {
   state.viewing = account;
   const own = account === state.me.account;
-  const profile = state.profiles?.get(account) || { handle: "someone", bio: "", icon: null };
+  const profile = state.profiles?.get(account) || { handle: null, bio: "", icon: null };
 
   $("profile-title").textContent = own ? "Your profile" : "Profile";
   $("profile-edit").classList.toggle("hidden", !own);
@@ -1359,7 +1363,7 @@ function showProfile(account) {
   status($("profile-status"), "");
 
   if (own) {
-    $("my-username").value = state.profile.handle;
+    $("my-username").value = state.profile.handle || "";
     $("my-message").value = state.profile.bio || "";
     $("my-key").value = account;
     $("show-unrated").checked = Boolean(state.settings.display?.show_unrated);
@@ -1370,7 +1374,7 @@ function showProfile(account) {
     // iconFor rather than the fetched profile's icon, so an account with no
     // declaration to fetch -- a default friend -- still has a face here.
     $("profile-icon").replaceChildren(avatarFor(account, "avatar-large"));
-    $("profile-name").textContent = profile.handle || "someone";
+    $("profile-name").textContent = profile.handle || names.nameless(account);
     $("profile-fp").textContent = fingerprint(account);
     $("profile-message").textContent = profile.bio || "";
     $("profile-bucket").textContent = `Currently ${state.session.bucketOf(account)} this session.`;
@@ -1701,11 +1705,9 @@ function recalculate() {
 }
 
 async function saveProfile() {
-  const username = $("my-username").value.trim();
-  if (!username) return status($("profile-status"), "a display name is required", "error");
-
+  // Optional: an account that declares no handle can still change its bio.
   state.profile = {
-    handle: username, bio: $("my-message").value.trim(), icon: state.profile.icon,
+    handle: $("my-username").value.trim() || null, bio: $("my-message").value.trim(), icon: state.profile.icon,
   };
 
   const file = $("my-icon").files[0];
@@ -1720,7 +1722,7 @@ async function saveProfile() {
 
   await publishIdentity();
   state.profiles.set(state.me.account, state.profile);
-  $("me").textContent = `${state.profile.handle} · ${fingerprint(state.me.account)}`;
+  showOwnName();
   $("my-avatar").replaceChildren(avatarFor(state.me.account, "avatar-large", state.profile.icon));
   $("my-icon").value = "";
   touch();

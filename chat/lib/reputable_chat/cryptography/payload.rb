@@ -72,8 +72,8 @@ module ReputableChat
 
       # An identity declaration. The first has no id, and its record hash
       # becomes the account ID; the genesis is a first declaration that also
-      # carries the rules and acknowledges nothing.
-      def identity(pubkey:, handle:, ack:, ts:, bio: "", avatar: nil, id: nil, mpubkey: nil,
+      # carries the rules and acknowledges nothing. The handle is optional.
+      def identity(pubkey:, ack:, ts:, handle: nil, bio: "", avatar: nil, id: nil, mpubkey: nil,
                    rules: nil, adjudicators: nil, transfer: nil)
         record("identity", id: id, pubkey: pubkey, mpubkey: mpubkey, title: handle, body: bio,
                            file: avatar && [avatar], ack: ack, ts: ts, rules: rules,

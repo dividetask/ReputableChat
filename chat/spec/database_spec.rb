@@ -52,4 +52,30 @@ class DatabaseSpec < Minitest::Test
       assert_match(/Vaults go with it/, error.message)
     end
   end
+
+  def keep(db, hash, payload)
+    db.store_record(hash: hash, kind: "identity", type: "reputablechat:identity:v0.001", account: hash,
+                    payload: payload, signature: "s")
+  end
+
+  # RULE: a copy of a chain built on another genesis is refused. Its cursor
+  # counts the other chain's records, so reading on would skip this one's.
+  def test_a_database_built_on_another_genesis_is_refused_with_directions
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "chat.db")
+      db = ReputableChat::Store::Database.new("sqlite://#{path}")
+      keep(db, "old", '{"ack":[],"title":"Tim"}')
+      keep(db, "other", '{"ack":["old"],"title":"Ada"}')
+
+      db.refuse_another_genesis("old")
+      error = assert_raises(ReputableChat::Store::Database::AnotherGenesis) { db.refuse_another_genesis("new") }
+      assert_includes error.message, path
+      assert_match(/delete that file/, error.message)
+      assert_match(/Vaults go with it/, error.message)
+    end
+  end
+
+  def test_an_empty_database_belongs_to_any_genesis
+    assert_nil ReputableChat::Store::Database.new("sqlite:/").refuse_another_genesis("new")
+  end
 end

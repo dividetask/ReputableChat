@@ -51,6 +51,23 @@ class BootSpec < Minitest::Test
     assert_raises(Client::Unreachable) { wait(Script.new(Client::Unreachable.new("404"))) }
   end
 
+  # An agnostic server on `genesis` whose oldest record is `oldest`.
+  Chain = Struct.new(:url, :running, :oldest) do
+    def genesis = { "hash" => running }
+    def records_since(_cursor, limit:) = [[{ "hash" => oldest }].first(limit), 1]
+  end
+
+  # RULE: an agnostic server on this genesis whose database is from an older
+  # one is refused: it answers with both chains at once and says nothing.
+  def test_an_agnostic_server_holding_an_older_chain_is_refused
+    genesis = Struct.new(:hash).new("new")
+
+    Connection.connect!(Chain.new("here", "new", "new"), genesis: genesis)
+    error = assert_raises(Connection::Mismatch) { Connection.connect!(Chain.new("here", "new", "old"), genesis: genesis) }
+    assert_match(/delete its server\.db/, error.message)
+    assert_raises(Connection::Mismatch) { Connection.connect!(Chain.new("here", "old", "old"), genesis: genesis) }
+  end
+
   # RULE (yours): the chat opens no port until its agnostic server is live.
   def test_the_chat_opens_no_port_until_its_agnostic_server_is_live
     dir = Dir.mktmpdir("chat-spec-boot")
