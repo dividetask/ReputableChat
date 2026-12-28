@@ -5,7 +5,7 @@
 # field, read straight from the file so the two cannot disagree.
 #
 #   bundle exec ruby script/generate_genesis.rb --seed-file SEED [--master-seed-file SEED]
-#     [--out PATH] [--handle Tim] [--bio TEXT] [--avatar <sha256>.<ext>] [--ts SECONDS]
+#     [--out PATH] [--handle Tim] [--bio TEXT] [--avatar <sha256>.<name>] [--ts SECONDS]
 #
 # SEED holds the genesis account's seed phrase, from which the key is derived
 # exactly as the browser derives it; the master seed phrase, if given, is

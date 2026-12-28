@@ -8,7 +8,8 @@ module Agnostic
   # The kinds of value section 1 of the rules defines, each as a predicate.
   module Formats
     DECIMAL = /\A-?(0|[1-9][0-9]*)(\.[0-9]{0,17}[1-9])?\z/
-    FILE    = /\A[0-9a-f]{64}\.[a-z0-9]{1,5}\z/
+    # A SHA-256, a dot and a name, at most 128 bytes in all: 64 + 1 + 63.
+    FILE    = /\A[0-9a-f]{64}\.[a-z0-9._-]{1,63}\z/
     # Tab, newline and carriage return are the only control characters Text
     # may hold.
     CONTROL = /(?![\t\n\r])\p{Cc}/
