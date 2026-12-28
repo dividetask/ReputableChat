@@ -123,6 +123,25 @@ class RecordRulesSpec < Minitest::Test
                    file: ["#{'a' * 64}.png"], target: [@bob]))
   end
 
+  def test_a_file_is_its_sha256_a_dot_and_a_text_name_of_at_most_255_bytes_in_all
+    sha = "a" * 64
+    ["png", "tar.gz", "README.md", "Garden plans (1).pdf", "a/b", "日本語.pdf", "x" * 190, "é" * 95].each do |name|
+      accept(note(file: ["#{sha}.#{name}"]))
+    end
+    [sha, "#{sha}.", "#{sha}.#{'x' * 191}", "#{sha}.#{'é' * 95}x", "#{'a' * 63}.png", "#{'A' * 64}.png", "#{sha}. png",
+     "#{sha}.png ", "#{sha}.png\n", "#{sha}.a\u0007b", 7].each do |file|
+      refuse(note(file: [file]), /each file must be/)
+    end
+  end
+
+  def test_a_record_lists_at_most_16_files_with_no_duplicates
+    files = (1..17).map { |n| "#{'a' * 64}.part#{n}" }
+    accept(note(file: files.first(16)))
+    refuse(note(file: files), /at most 16 files/)
+    refuse(note(file: [files.first, files.first]), /no duplicates/)
+    refuse(note(file: files.first), /at most 16 files/)
+  end
+
   # --- sections 3 to 10 -------------------------------------------------------
 
   # The handle, like the bio, is optional; where there is one it is 1 to 64

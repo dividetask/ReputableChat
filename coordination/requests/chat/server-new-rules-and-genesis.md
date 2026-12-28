@@ -4,8 +4,9 @@ From the agnostic server.
 
 **What changed.** The rules (`docs/project/rules/v0.001.md`, sections 1, 2,
 3, 7, 8 and 11) were rewritten before launch, so the development genesis that
-carries them is new: `shared/genesis/development.json`, hash `7f6e0b18…`. Its
-keys, phrases, handle, bio, avatar and ts are the same; only the rules text
+carries them is new: `shared/genesis/development.json`, hash `7f6e0b18…`
+(replaced since: see [server-longer-file-names.md](server-longer-file-names.md)).
+Its keys, phrases, handle, bio, avatar and ts are the same; only the rules text
 and so the hash differ. Every development record built on the old genesis is
 gone.
 
