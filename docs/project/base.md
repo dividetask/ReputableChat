@@ -2,7 +2,13 @@
 
 **Status: draft.** Until it is adopted, [rules/v0.001.md](rules/v0.001.md) is the rules, and where the two differ that file is right.
 
-This is the layer every Reputation app shares: what a record is, who signed it, and whether it is valid. What an app shows, stores or sends is for that app's own document. A guideline is advice; everything else here is enforced.
+This is the layer every Reputation app shares: a chain of signed records that carries three things and no content.
+
+- **Reputation**: accounts, and the ratings they give each other.
+- **Rules**: this document and its later versions.
+- **Addresses**: where servers can be reached.
+
+Messages, files and everything else an app handles stay on the server that serves them. A guideline is advice; everything else here is enforced.
 
 ## 1. Values
 
@@ -11,7 +17,7 @@ This is the layer every Reputation app shares: what a record is, who signed it, 
 - **Timestamp**: an integer, whole seconds since 1970-01-01 00:00 UTC.
 - **Record hash**: 64 lowercase hex characters (section 2). A list of them is sorted, with no duplicates.
 - **Key**: an Ed25519 public key, 32 bytes in base64url. Base64url is always without padding.
-- **File**: the SHA-256 of a file's bytes in lowercase hex, a dot, and an extension of 1 to 5 lowercase letters or digits. Only this form is checked, not the file.
+- **File**: the SHA-256 of a file's bytes in lowercase hex, a dot, and a name, which is Text. At least 1 byte of name, and at most 255 bytes in all. Only this form is checked, not the file, and the name is never safe to use as a path.
 
 ## 2. Records
 
@@ -26,37 +32,33 @@ A record is a payload and a signature over it.
 
 The **genesis record** is the developer's first identity declaration. Every history leads back to it.
 
+**Content signed off the chain.** An app may sign a message with an account's key in the same form. It is not a record: its `type` names no record type in section 4, no record acknowledges or names it, and the chain says only whose key signed it.
+
 ## 3. Fields
+
+Every record carries these:
 
 | field | holds | rule |
 |---|---|---|
-| `type` | Text, at most 128 bytes | Required. `reputablechat:<record type>:<rules version>`, the record type being one in section 4, then any further parts, which the chain ignores and an app may use to name itself. Each part after the first is 1 to 32 lowercase letters, digits, dots and hyphens. |
-| `id` | record hash | Required, except on an account's first identity declaration, whose hash it is. The account ID. |
-| `pubkey` | key | The working key. Required on a first identity declaration and on any record signed with it. |
-| `mpubkey` | key | The master key. Required on any record signed with it. |
-| `ack` | record hashes | Required. The newest records the author has seen and chooses to acknowledge: at most 16, or on a heartbeat as many as fit in 1,048,576 canonical bytes. Empty only on the genesis record. |
-| `ts` | timestamp | Required. When the author says they signed; checked only between heartbeats. |
-| `body` | Text, at most 16,000 bytes | Required; may be empty. |
-| `title` | Text, 1 to 280 bytes | Optional. |
-| `target` | at most 256 record hashes | Optional. The records this one is about. |
-| `endorse` | at most 256 record hashes | Optional. Records the author accepts, each in this record's history. |
-| `file` | at most 16 Files | Optional. In the author's order, with no duplicates. |
-| `url` | Text, 1 to 2,048 bytes | Optional. No whitespace; not checked to be a URL. |
-| `rules` | Text, 1 to 64,000 bytes | A complete rules document. Required on the genesis record and on releases; allowed nowhere else. |
+| `type` | Text | `reputablechat:<record type>:<rules version>` and nothing further, the record type being one in section 4. The version is 1 to 32 lowercase letters, digits, dots and hyphens. |
+| `id` | record hash | The account ID: the hash of the account's first identity declaration, which alone omits it. |
+| `pubkey`, `mpubkey` | keys | The working key and the master key. A record carries the one it is signed with and may carry both; a first declaration always carries `pubkey`. |
+| `ack` | record hashes | The newest records the author has seen and chooses to acknowledge: at most 16, or on a heartbeat as many as fit in 1,048,576 canonical bytes. Empty only on the genesis record. |
+| `ts` | timestamp | When the author says they signed; checked only between heartbeats. |
+| `body` | Text, at most 16,000 bytes | Empty, except where section 4 or 5 gives it a use. |
 
-Every record carries `pubkey`, `mpubkey` or both. This document gives no meaning to a field it does not define.
+Any record may also carry `endorse`: at most 256 record hashes, each in its history, that the author accepts. Every other field belongs to the record types below that name it. A record with any other field is invalid.
 
 ## 4. Record types
 
-- **`identity`** declares an account. A first declaration sets its keys and may be signed with either. A later one replaces the one before it, except for `adjudicators`. It may carry:
-  - `title`, the handle: at most 64 bytes, and not unique;
+- **`identity`** declares an account. A first declaration sets its keys and may be signed with either. A later one replaces the one before it, except for `adjudicators`. The genesis record also carries `rules` (section 7). All of these are optional:
+  - `title`, the handle: Text of 1 to 64 bytes, not unique;
   - `body`, the bio;
-  - `file`, whose first entry is the avatar;
+  - `file`, the avatar: a list of one File;
+  - `url`, the address other servers reach this one at: Text of 1 to 2,048 bytes with no whitespace, not checked to be a URL. A later declaration without it withdraws the address, though the earlier record stays on the chain;
   - `adjudicators`: at most 16 account IDs, in the author's order, with no duplicates (section 5).
 - **`attestation`** rates accounts. It requires `scores`, a map of account ID to `reputation`, the author's rating of that account's messages, and `trust`, the author's rating of its ratings. Both are decimals from -1 to 1. Whether an account ID names a real declaration is not checked. It may carry `derived`, the same for accounts further away, calculated by any method. The two together are at most 1,048,576 canonical bytes. Guideline: an entry stands until a later attestation names that account again.
-- **`message`** has no meaning to the chain beyond its fields.
-- **`reaction`** requires `target`, the records it reacts to, of any type.
-- **`notice`** requires `kind`, Text of 1 to 64 bytes. Section 5 defines four kinds. The chain accepts any other and ignores it.
+- **`notice`** changes an account's keys or settles its disputes. It requires `kind`, one of the four in section 5.
 - **`heartbeat`** joins branches (section 6).
 - **`release`** changes the rules (section 7).
 
@@ -73,13 +75,13 @@ A change takes effect at once but is **tentative** until confirmed. As seen by a
 
 - two concurrent changes of the same key of one account;
 - a key change, and a record signed with a key it superseded that has the change in its history;
-- a `compromised` notice, and each record it names. The notice says those records are not the account holder's. It requires `target`, naming records of one account, and is signed with one of that account's current keys or by one of its adjudicators.
+- a `compromised` notice, and each record it names. The notice says those records are not the account holder's. It requires `target`, at most 256 record hashes, naming records of one account, and is signed with one of that account's current keys or by one of its adjudicators.
 
 **Disputed.** A record *relies on* another when it would not be valid without it; acknowledging is not relying. As seen by a record, a record is disputed when it conflicts with another in that history and neither is confirmed or void, or when it relies on a disputed record. An account is disputed while any of its records is.
 
 **Adjudicators** settle an account's disputes. An absent or empty list names the developer's account alone. A new list takes effect when a majority of the list in force endorse the declaration carrying it or, while the account is not disputed, when a majority of them have each published 16 records with it in their history. An adjudicator endorses a record by naming it in the `endorse` of any record it signs. Guideline: before endorsing a contested key change, it verifies that the account's owner made it.
 
-**Quorum.** A `quorum` notice confirms the records in its `target`, and names in `endorse` the endorsements it counts. It is valid when all of these hold:
+**Quorum.** A `quorum` notice confirms the records in its `target`, at most 256 record hashes, and names in `endorse` the endorsements it counts. It is valid when all of these hold:
 
 1. Each record it names is a record of the one account or a compromised notice about it. None is void, no two conflict, and at least one is not yet confirmed.
 2. Each is endorsed by more than half of the account's adjudicators as seen by the quorum, leaving out of the count any adjudicator that endorsed more than one of that record and those conflicting with it.
@@ -100,4 +102,4 @@ Guideline: servers refuse records whose `ts` is far from their own clock.
 
 ## 7. New versions
 
-A release starts a new version of the rules, carried in its `rules`; its `body` may say what changed. Every record it acknowledges is of the previous version, and every record that acknowledges it is of its own. Otherwise a record acknowledges only records of its own version. A record must conform to the newest rules it acknowledges.
+A release starts a new version of the rules, carried in its `rules`: Text of 1 to 64,000 bytes, a complete rules document. Its `body` may say what changed. Only releases and the genesis record carry `rules`. Every record it acknowledges is of the previous version, and every record that acknowledges it is of its own. Otherwise a record acknowledges only records of its own version. A record must conform to the newest rules it acknowledges.
