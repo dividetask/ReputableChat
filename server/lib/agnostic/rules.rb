@@ -147,8 +147,8 @@ module Agnostic
         files = record["file"]
         problems.push("file must list at most 16 files with no duplicates") unless
           files.is_a?(Array) && files.size <= FILES && files.uniq.size == files.size
-        problems.push("each file must be a SHA-256, a dot and a name of lowercase letters, digits, dots, hyphens and " \
-                      "underscores, at most 128 bytes in all") unless Array(files).all? { |f| Formats.file?(f) }
+        problems.push("each file must be a SHA-256, a dot and a name that is Text, at most 255 bytes in all") unless
+          Array(files).all? { |f| Formats.file?(f) }
       end
       if record.key?("url") && !(Formats.text?(record["url"], min: 1, max: 2_048) && !record["url"].match?(/[[:space:]]/))
         problems.push("url must be Text of 1 to 2,048 bytes with no whitespace")

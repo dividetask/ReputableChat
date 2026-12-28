@@ -8,8 +8,8 @@ module Agnostic
   # The kinds of value section 1 of the rules defines, each as a predicate.
   module Formats
     DECIMAL = /\A-?(0|[1-9][0-9]*)(\.[0-9]{0,17}[1-9])?\z/
-    # A SHA-256, a dot and a name, at most 128 bytes in all: 64 + 1 + 63.
-    FILE    = /\A[0-9a-f]{64}\.[a-z0-9._-]{1,63}\z/
+    FILE_HASH = /\A[0-9a-f]{64}\./
+    FILE_BYTES = 255
     # Tab, newline and carriage return are the only control characters Text
     # may hold.
     CONTROL = /(?![\t\n\r])\p{Cc}/
@@ -39,7 +39,10 @@ module Agnostic
       text == "-0" ? "0" : text
     end
 
-    def file?(value) = value.is_a?(String) && value.match?(FILE)
+    # A SHA-256, a dot and a name that is Text, at most 255 bytes in all.
+    def file?(value)
+      text?(value, max: FILE_BYTES) && value.match?(FILE_HASH) && text?(value.byteslice(65..), min: 1, max: FILE_BYTES)
+    end
 
     def record_hash?(value) = Record.hash?(value)
 

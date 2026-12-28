@@ -123,11 +123,13 @@ class RecordRulesSpec < Minitest::Test
                    file: ["#{'a' * 64}.png"], target: [@bob]))
   end
 
-  def test_a_file_is_its_sha256_a_dot_and_a_name_of_at_most_128_bytes_in_all
+  def test_a_file_is_its_sha256_a_dot_and_a_text_name_of_at_most_255_bytes_in_all
     sha = "a" * 64
-    ["torrent", "tar.gz", "pdf.sig", "garden-plans_2026.tar.gz", "x" * 63].each { |name| accept(note(file: ["#{sha}.#{name}"])) }
-    [sha, "#{sha}.", "#{sha}.#{'x' * 64}", "#{'a' * 63}.png", "#{'A' * 64}.png", "#{sha}.PNG", "#{sha}.a/b",
-     "#{sha}.a\\b", "#{sha}.a b", "#{sha}.png\n", "#{sha}.caf\u00e9", 7].each do |file|
+    ["png", "tar.gz", "README.md", "Garden plans (1).pdf", "a/b", "日本語.pdf", "x" * 190, "é" * 95].each do |name|
+      accept(note(file: ["#{sha}.#{name}"]))
+    end
+    [sha, "#{sha}.", "#{sha}.#{'x' * 191}", "#{sha}.#{'é' * 95}x", "#{'a' * 63}.png", "#{'A' * 64}.png", "#{sha}. png",
+     "#{sha}.png ", "#{sha}.png\n", "#{sha}.a\u0007b", 7].each do |file|
       refuse(note(file: [file]), /each file must be/)
     end
   end

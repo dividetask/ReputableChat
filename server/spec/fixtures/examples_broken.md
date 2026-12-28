@@ -44,24 +44,24 @@ hash:      fa54c4a69ab25d1f30a985e51ef6215cd476b397d992319755cc0b1f94035396
 
 ## overlong-file
 
-A file named in 129 bytes, where the rules allow 128.
+A file named in 256 bytes, where the rules allow 255.
 
 Signed with: dana-new.
 
 ```
-payload:   {"ack":["f09f976106f8f643f61cb829921cc0e41cb16e20dea1ded6d560e369509a283d"],"body":"One byte too many.","file":["6ae05a7ed879f6e69df925a468df0b672e3c6c4f3fd5a3b74fc0d20cd9975889.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.tar.gz"],"id":"f678ce3f45492be2becb2a785d8c4659feca6524dc5634b3b9e71e7537e91c33","pubkey":"ROcqP50YD_Ark11Ji0kkiX0oQUqvCR5kF5VZ0ieBlG0","ts":1790203420,"type":"reputablechat:message:v0.001"}
-signature: Z44NPJ9OAYE9Xg1quKj1TRAeOfLrQjz7B5XAd2lORDyZVwO3HMr7vLznbB9rbVa8Ipe2QZehi1d5mCfQnrpeAw
-hash:      d17bf41e630ef8ba0d3483ef49a75c8f1a52fc6cf21a8010cfa20685d82242b2
+payload:   {"ack":["f09f976106f8f643f61cb829921cc0e41cb16e20dea1ded6d560e369509a283d"],"body":"One byte too many.","file":["6ae05a7ed879f6e69df925a468df0b672e3c6c4f3fd5a3b74fc0d20cd9975889.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.tar.gz"],"id":"f678ce3f45492be2becb2a785d8c4659feca6524dc5634b3b9e71e7537e91c33","pubkey":"ROcqP50YD_Ark11Ji0kkiX0oQUqvCR5kF5VZ0ieBlG0","ts":1790203420,"type":"reputablechat:message:v0.001"}
+signature: g_cvpw8SVUN7HLEISV9I3aRWdro4lxMxQe5a9wiflionUJ9LEdoDRGvQujKXCaozVyT76P5tMRdpDC1v7ldVAA
+hash:      49cc806e563b45f67828cbbec44ab4ff9e9d0a179ae80644884f4c070ba68976
 ```
 
-## file-character
+## file-control-character
 
-A file whose name holds a capital letter, where the rules allow lowercase letters, digits, dots, hyphens and underscores.
+A file whose name holds a control character, which Text may not.
 
 Signed with: dana-new.
 
 ```
-payload:   {"ack":["f09f976106f8f643f61cb829921cc0e41cb16e20dea1ded6d560e369509a283d"],"body":"Shouting.","file":["6ae05a7ed879f6e69df925a468df0b672e3c6c4f3fd5a3b74fc0d20cd9975889.tar.GZ"],"id":"f678ce3f45492be2becb2a785d8c4659feca6524dc5634b3b9e71e7537e91c33","pubkey":"ROcqP50YD_Ark11Ji0kkiX0oQUqvCR5kF5VZ0ieBlG0","ts":1790203480,"type":"reputablechat:message:v0.001"}
-signature: blv-n7ATSq2yqhetEoAffe0GdI8M7gtBqXvj4e89QJH8DiKydEJzc2YZxjqjh_970QeR09zoxrW0LfR9VVhVDQ
-hash:      1d645d6e2432d57a6836575e11568089798a27367d153b4f8b98ca6ff44de64e
+payload:   {"ack":["f09f976106f8f643f61cb829921cc0e41cb16e20dea1ded6d560e369509a283d"],"body":"Ring the bell.","file":["6ae05a7ed879f6e69df925a468df0b672e3c6c4f3fd5a3b74fc0d20cd9975889.bell\u0007.txt"],"id":"f678ce3f45492be2becb2a785d8c4659feca6524dc5634b3b9e71e7537e91c33","pubkey":"ROcqP50YD_Ark11Ji0kkiX0oQUqvCR5kF5VZ0ieBlG0","ts":1790203480,"type":"reputablechat:message:v0.001"}
+signature: zZdPJ-Owf_1MpSWraK-FbQ02L94M11sYd-bgazyaMXvw5aMuytONQKDTWsQ3PooiJ-1H_zPCxPj0qG84xMw-CQ
+hash:      cd66556c6b4ab930826c481d01357c414f5be41a5d9049f96f287c6464a3d7b6
 ```

@@ -39,8 +39,8 @@ class ExamplesSpec < Minitest::Test
   def test_each_broken_example_is_refused_for_the_rule_it_breaks
     load_examples
     expected = { "early" => /480 seconds/, "unsorted" => /sorted/, "unbalanced" => /spends 99 and makes 98/,
-                 "overlong-file" => /each file must be .* at most 128 bytes/,
-                 "file-character" => /each file must be .* lowercase letters/ }
+                 "overlong-file" => /each file must be .* at most 255 bytes/,
+                 "file-control-character" => /each file must be .* a name that is Text/ }
 
     assert_equal expected.keys.sort, Examples.broken.keys.sort
     Examples.broken.each { |name, record| refuse(record, expected.fetch(name)) }
