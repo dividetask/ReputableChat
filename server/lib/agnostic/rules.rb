@@ -30,6 +30,7 @@ module Agnostic
     HEARTBEAT_FIELDS = %w[type id pubkey mpubkey ack body ts endorse].freeze
     HEARTBEAT_FLOOR = 480
     SPLIT_BEATS = 256
+    QUORUM_BEATS = 6
     TRANSFER_FIELDS = %w[currency in out].freeze
 
     Verdict = Struct.new(:problems, :missing) do
@@ -157,8 +158,9 @@ module Agnostic
 
     # Section 3.
     def identity_structure(record, problems)
-      problems.push("an identity declaration's title, its handle, must be 1 to 64 bytes") unless
-        Formats.text?(record["title"], min: 1, max: 64)
+      if record.key?("title") && !Formats.text?(record["title"], min: 1, max: 64)
+        problems.push("an identity declaration's title, its handle, must be 1 to 64 bytes")
+      end
       problems.push("epubkey must be an encryption key") if record.key?("epubkey") && !Formats.encryption_key?(record["epubkey"])
       return unless record.key?("adjudicators")
 
@@ -209,7 +211,7 @@ module Agnostic
       when "key-change", "master-key-change"
         problems.push("a #{record['kind']} notice's body is the new key and nothing else") unless Formats.signing_key?(record["body"])
       when "quorum"
-        problems.push("a quorum names exactly one record in target") unless record.target.size == 1
+        problems.push("a quorum names at least one record in target") if record.target.empty?
       end
     end
 
@@ -313,7 +315,9 @@ module Agnostic
       return if record.first_declaration?
 
       first = view.include?(record["id"]) ? store.fetch(record["id"]) : nil
-      problems.push("id names no first identity declaration in this record's history") unless first&.first_declaration?
+      return problems.push("id names no first identity declaration in this record's history") unless first&.first_declaration?
+
+      relies(record, first.digest)
     end
 
     # Section 2, working key: which keys may sign, and when signing contests.
@@ -329,6 +333,7 @@ module Agnostic
         end
 
         key = record[field]
+        relies(record, *keys.introduced(field, key))
         # The changes it contests: the newest of this kind, whose key it is not
         # signing with. Kept by hash, so a quorum can settle the contest by
         # naming either side.
@@ -380,24 +385,74 @@ module Agnostic
       end
     end
 
+    # A quorum names records of one account -- its own, or compromised
+    # notices about it -- no two of them conflicting and none already void,
+    # and each must pass the master key and the count. It must confirm
+    # something not already confirmed. The account posts it, with a key the
+    # quorum does not void or make obsolete; an account with a record relying
+    # on what it settles may post it once six heartbeats of one author hold
+    # every endorsement it counts.
     def quorum(record, view, problems)
-      named_hash = record.target.first
-      named = view.include?(named_hash) && store.fetch(named_hash)
-      return problems.push("a quorum names a record in its history") unless named
+      named = record.target.map { |h| view.include?(h) && store.fetch(h) }
+      return problems.push("a quorum names records in its history") unless named.all?
 
-      subject = named.subject
+      subjects = named.map(&:subject).uniq
+      return problems.push("a quorum names records of one account") unless subjects.size == 1
+
+      subject = subjects.first
       record.subject = subject
-      keys = view.keys(subject)
       disputes = view.disputes(subject)
-      key_change = KeyState::FIELDS.key?(named.notice_kind) && named.account == subject
+      return problems.push("a quorum names a record that is already void") if named.any? { |n| disputes.void?(n.digest) }
+      if named.combination(2).any? { |a, b| disputes.conflict?(a.digest, b.digest) }
+        return problems.push("a quorum names two records that conflict")
+      end
 
-      # Which record a quorum should name is described in section 7, but its
-      # validity turns only on the count and the master key: the example chain
-      # names a spend whose rival is outside the quorum's own history.
-      return problems.push("a quorum names a key change that is already void") if key_change && keys.void?(named.digest)
+      counted = named.flat_map do |n|
+        master_only(n, view, disputes, problems)
+        count(record, n, view, disputes, problems)
+      end
+      return unless problems.empty?
 
-      master_only(named, view, disputes, problems)
-      count(record, named, view, disputes, problems)
+      after = Disputes.new(view, subject, extra: record)
+      fresh = after.confirmed - disputes.confirmed
+      return problems.push("a quorum confirms something not already confirmed") if fresh.empty?
+      if fresh.any? { |h| disputes.undecided_spend?(h) }
+        return problems.push("a quorum confirms neither of two spends of an output until the issuer chooses")
+      end
+
+      quorum_author(record, view, subject, disputes, after, counted.uniq, problems)
+    end
+
+    def quorum_author(record, view, subject, before, after, endorsements, problems)
+      if record.account == subject
+        keys = KeyState.new(view, subject, disputes: after)
+        return if keys.allowed(record.signer_field).include?(record.signer)
+
+        return problems.push("a quorum is signed with a key the quorum does not void or make obsolete")
+      end
+
+      settled = before.all.map(&:digest).select { |h| !before.settled?(h) && after.settled?(h) }
+      relying = view.records_of(record.account).any? { |r| (Array(r.facts["relies"]) & settled).any? }
+      unless relying
+        return problems.push("a quorum is posted by its account, or by an account with a record relying on what it settles")
+      end
+      return if six_heartbeats?(view, endorsements)
+
+      problems.push("an account other than the quorum's posts it only once six heartbeats of one author hold " \
+                    "every endorsement it counts")
+    end
+
+    # Six heartbeats of one author hold every endorsement: below a fork, the
+    # sixth-newest in this history holding them means the five after it do.
+    def six_heartbeats?(view, endorsements)
+      store.heartbeat_authors.any? do |author|
+        newest = view.newest_beat(author)
+        next false unless newest && newest >= QUORUM_BEATS
+
+        view.within(store.beats_at(author, newest - QUORUM_BEATS + 1)).any? do |beat|
+          view.histories.of(beat.digest).among(endorsements).size == endorsements.size
+        end
+      end
     end
 
     # The master key prevails through the quorum: once a master-signed key
@@ -423,13 +478,20 @@ module Agnostic
         group.count { |g| view.endorsers(g.digest).any? { |e| e.account == a } } > 1
       end
       counted = adjudicators - doubled
-      endorsing = store.fetch_many(record.endorse)
-                       .select { |e| e.endorse.include?(named.digest) && counted.include?(e.account) }
-                       .map(&:account).uniq
-      return if !counted.empty? && endorsing.size * 2 > counted.size
+      endorsements = store.fetch_many(record.endorse)
+                          .select { |e| e.endorse.include?(named.digest) && counted.include?(e.account) }
+      endorsing = endorsements.map(&:account).uniq
+      return endorsements.map(&:digest) if !counted.empty? && endorsing.size * 2 > counted.size
 
-      problems.push("a quorum needs more than half of the account's adjudicators to have endorsed what it names " \
-           "(#{endorsing.size} of #{counted.size})")
+      problems.push("a quorum needs more than half of the account's adjudicators to have endorsed each record it " \
+                    "names (#{endorsing.size} of #{counted.size} for #{named.digest[0, 8]})")
+      []
+    end
+
+    # Section 8: a record relies on another when it would not be valid without
+    # it. Noted as the check finds it, for a quorum to confirm with it.
+    def relies(record, *hashes)
+      record.facts["relies"] = (Array(record.facts["relies"]) | hashes.compact).sort
     end
 
     # Section 11.
@@ -440,6 +502,9 @@ module Agnostic
       record.facts["issues"] = true if issues && record.kind == "identity"
       unless view.currency?(currency) || record.facts["issues"]
         return problems.push("the transfer moves #{currency[0, 8]}, which is not a currency as seen by this record")
+      end
+      if issues && record.kind != "identity"
+        relies(record, *view.records_of(record.account, kind: "identity").select { |r| r.facts["issues"] }.map(&:digest))
       end
 
       Array(t["out"]).each do |o|
@@ -461,6 +526,7 @@ module Agnostic
         next problems.push("the transfer spends an output already spent in its history") unless
           view.spenders(hash, record.account).empty?
 
+        relies(record, hash)
         total += value
       end
       return unless record.transfer.key?("out")
