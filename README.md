@@ -29,4 +29,4 @@ Settings are in `server/config/server.yml`, which documents each one.
 
 ## Design
 
-[glossary](docs/project/glossary.md) · [chain](docs/project/chain.md) · [server architecture](server/ARCHITECTURE.md) · [rules](docs/project/rules/v0.001.md) · [identity](docs/project/identity.md) · [reputation](docs/project/reputation.md)
+[base (draft)](docs/project/base.md) · [glossary](docs/project/glossary.md) · [chain](docs/project/chain.md) · [server architecture](server/ARCHITECTURE.md) · [rules](docs/project/rules/v0.001.md) · [identity](docs/project/identity.md) · [reputation](docs/project/reputation.md)
