@@ -63,6 +63,16 @@ and [../docs/project/chain.md](../docs/project/chain.md).
   bottom of the chain, the one copy the agnostic server and every app read;
   the agnostic server's branch makes and keeps it. Regenerating one orphans
   every record that acknowledged the old one, which is the whole chain.
+  Data left over from an older genesis is refused at boot, the chat's own
+  (`Store::Database#refuse_another_genesis`) and its agnostic server's
+  (`Chain::Connection.connect!`), each saying what to delete.
+- **Disputes are per record.** The chat shows the state `POST /api/states`
+  gives each record and works out nothing from the author's others. It never
+  posts a quorum itself: it passes one on from the account it is about, and
+  an adjudicator only endorses.
+- **A handle is optional.** Anything that reads a declaration's `title` has to
+  have an answer for an account without one; `nameless` in
+  `public/js/names.js` is the browser's.
 - **Two accounts.** The genesis account is the developer's.
   `../shared/genesis/development.seed` and the `.master.seed` beside it are
   **committed on purpose** — that identity is public, so a fresh clone can
@@ -113,7 +123,7 @@ and [../docs/project/chain.md](../docs/project/chain.md).
   still verifies, so nothing looks wrong. `spec/examples_spec.rb` drives
   `spec/examples.mjs`, which re-derives each key from the formula the file
   states, verifies every record, and checks each against the rules it is an
-  example of. `spec/fixtures/examples_broken.md` (and the agnostic server's copy) holds three correctly signed
+  example of. `../server/spec/fixtures/examples_broken.md` holds three correctly signed
   records that each break a rule, because a checker that has quietly stopped
   looking passes everything. `server/spec/examples_spec.rb` runs both files
   through the agnostic server, which is what decides what is accepted.

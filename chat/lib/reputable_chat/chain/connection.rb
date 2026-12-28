@@ -39,6 +39,22 @@ module ReputableChat
           raise Mismatch, "the agnostic server at #{chain.url} runs genesis #{theirs}, but this chat's is " \
                           "#{genesis.hash}. Both must read the same shared/genesis/<environment>.json."
         end
+
+        refuse_older_chain!(chain, genesis)
+      end
+
+      # An agnostic server started on a new genesis keeps whatever its
+      # database already held, and answers with both chains at once. The
+      # genesis is the first record a server stores, so another in its place
+      # means the data is from before this one was made.
+      def refuse_older_chain!(chain, genesis)
+        oldest = chain.records_since(0, limit: 1).first.first
+        return if oldest.nil? || oldest["hash"] == genesis.hash
+
+        raise Mismatch, "the agnostic server at #{chain.url} runs genesis #{genesis.hash}, but its database was " \
+                        "built on another, #{oldest['hash']}. Nothing on that chain carries over: stop the " \
+                        "server, delete its server.db and the host.json in its host directory (keep the " \
+                        "host seeds), and start it again."
       end
     end
   end

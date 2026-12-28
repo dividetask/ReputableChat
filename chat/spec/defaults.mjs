@@ -20,7 +20,9 @@ console.log(JSON.stringify({
     account: GENESIS,
     payload: JSON.stringify({ title: "Tim", body: "Legally distinct." }),
   }),
-  genesis_profile_no_handle: declarationProfile({ account: GENESIS, payload: JSON.stringify({}) }),
+  genesis_profile_no_handle: declarationProfile({
+    account: GENESIS, payload: JSON.stringify({ body: "Nameless.", file: ["a.webp"] }),
+  }),
   genesis_profile_malformed: declarationProfile({ account: GENESIS, payload: "not json" }),
   genesis_profile_missing: declarationProfile(null),
 }));

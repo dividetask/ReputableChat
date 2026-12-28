@@ -185,10 +185,11 @@ export function recordPayload(kind, fields, app = null) {
 
 // `id` is the account ID, absent on the first declaration, whose record hash
 // becomes it. The handle is the title, the bio the body, and the avatar the
-// first file.
-export function identityPayload({ id = null, pubkey, handle, bio = "", avatar = null, ack, ts }) {
+// first file. An account need not have a handle, and an empty one is left out:
+// a title is never blank.
+export function identityPayload({ id = null, pubkey, handle = null, bio = "", avatar = null, ack, ts }) {
   return recordPayload("identity", {
-    id, pubkey, title: handle, body: bio, file: avatar ? [avatar] : null, ack, ts,
+    id, pubkey, title: handle || null, body: bio, file: avatar ? [avatar] : null, ack, ts,
   });
 }
 

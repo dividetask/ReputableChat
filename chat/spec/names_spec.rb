@@ -158,4 +158,19 @@ class NamesSpec < Minitest::Test
   def test_the_suffix_is_the_fingerprint
     assert_equal 8, seen.fetch("suffix_length")
   end
+
+  # RULE: the handle is optional. Accounts without one are told apart by the
+  # start of their account ID, which nobody can choose to match another's.
+  def test_accounts_without_a_handle_are_told_apart
+    assert_equal ["someone aaaaaaaa", "someone bbbbbbbb"], seen.fetch("nameless")
+  end
+
+  # RULE: giving a handle up gives up its seniority too, or taking it back
+  # later would outrank whoever held it in between.
+  def test_giving_up_a_handle_gives_up_its_seniority
+    assert_empty seen.fetch("dropping_a_handle_ends_the_sighting")
+    assert_equal [60], seen.fetch("dropping_and_retaking_a_handle").map { |entry| entry["at"] }
+    assert_equal [1], seen.fetch("a_friend_not_seen_yet_keeps_the_claim").map { |entry| entry["at"] },
+                 "a friend whose declaration has not been fetched has given nothing up"
+  end
 end

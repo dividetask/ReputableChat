@@ -25,6 +25,10 @@ export const SUFFIX_LENGTH = 8;
 
 export const suffixOf = (account) => account.slice(0, SUFFIX_LENGTH);
 
+// What somebody without a handle is called. The start of the account ID is
+// always there, since it is all that tells two of them apart.
+export const nameless = (account) => `someone ${suffixOf(account)}`;
+
 // account -> { handle, suffix } where suffix is null for whoever holds the
 // handle outright.
 export function resolveNames({ handles = {}, friends = [], seen = [] } = {}) {
@@ -79,9 +83,10 @@ function compare(left, right, leftKey, rightKey) {
 // A sighting under a handle they no longer use is worthless, and keeping it
 // would be worse than worthless: an account seen long ago could rename itself
 // to somebody else's handle and outrank them on seniority it never earned
-// under that name. So a rename starts them over.
+// under that name. So a rename starts them over, and giving a handle up ends it.
 export function recordSighting(seen, account, handle, at) {
-  if (!account || !handle) return seen;
+  if (!account) return seen;
+  if (!handle) return seen.some((entry) => entry.account === account) ? forget(seen, account) : seen;
 
   const existing = seen.find((entry) => entry.account === account);
   if (existing && existing.handle === handle) return seen;
@@ -138,8 +143,9 @@ export function forgetFriend(friends, account) {
 
 // A rename resets the claim and leaves the position alone.
 export function refreshFriendHandle(friends, account, handle, at) {
+  // null is an account that declares no handle; undefined, one not seen yet.
   const existing = friends.find((entry) => entry.account === account);
-  if (!existing || !handle || existing.handle === handle) return friends;
+  if (!existing || handle === undefined || existing.handle === handle) return friends;
 
   return friends.map((entry) => (
     entry.account === account ? { ...entry, handle, at } : entry

@@ -197,7 +197,7 @@ button.danger { background: var(--danger); color: #fff; }
   min-width: 0;
 }
 
-/* A message whose author's records wait on its adjudicators (rules, section 8). */
+/* A message that is itself disputed (rules, section 8), whatever its author's others are. */
 .msg.disputed { opacity: 0.6; font-style: italic; }
 
 .enlargeable { cursor: zoom-in; }

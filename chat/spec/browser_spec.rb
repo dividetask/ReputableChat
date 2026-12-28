@@ -116,6 +116,13 @@ class BrowserSpec < Minitest::Test
                  "a friended account must land in the trusted bucket, not merely appear in the list"
   end
 
+  # RULE: a handle is optional, so an account can drop its own and keep its
+  # bio, and is then named by its account ID rather than "null".
+  def test_an_account_can_give_up_its_handle
+    assert_equal "Saved.", seen.fetch("saved_without_a_handle")
+    assert_equal seen.fetch("my_account")[0, 8], seen.fetch("me_without_a_handle")
+  end
+
   private
 
   def chromium_builds

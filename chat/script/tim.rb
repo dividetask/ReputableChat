@@ -159,7 +159,7 @@ module Tim
 
     puts
     puts "  Account      #{options[:account] == :host ? 'host' : 'genesis'}"
-    puts "  Handle       #{declaration['title']}"
+    puts "  Handle       #{declaration['title'] || '(none)'}"
     puts "  Account ID   #{client.account}"
     puts "  Working key  #{client.pubkey}"
     puts "  Genesis      #{ReputableChat::Genesis.current.hash}"

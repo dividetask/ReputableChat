@@ -60,12 +60,13 @@ export function declarationProfile(record) {
 }
 
 // The profile an identity declaration gives: its title is the handle, its body
-// the bio, and the first of its files the avatar (rules, section 3).
+// the bio, and the first of its files the avatar (rules, section 3). The
+// handle is optional, so it may be null while the rest is still there to show.
 export function profileOf(declaration) {
-  if (!declaration?.title) return null;
+  if (!declaration) return null;
 
   return {
-    handle: declaration.title,
+    handle: declaration.title || null,
     bio: declaration.body || "",
     icon: declaration.file?.[0] || null,
   };

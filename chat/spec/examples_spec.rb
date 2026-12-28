@@ -1,8 +1,14 @@
 # frozen_string_literal: true
 
 require_relative "spec_helper"
+require "digest"
+require "ed25519"
+require "json"
 require "open3"
 require "tmpdir"
+require "reputable_chat/cryptography/canonical"
+require "reputable_chat/cryptography/record"
+require "reputable_chat/cryptography/signature"
 
 # The example chain is the only place the rules are written down in bytes rather
 # than in prose, so it is the only place a machine can tell when the two have
@@ -18,7 +24,8 @@ require "tmpdir"
 class ExamplesSpec < Minitest::Test
   SCRIPT   = File.expand_path("examples.mjs", __dir__)
   EXAMPLES = File.expand_path("../../docs/project/rules/v0.001-examples.md", __dir__)
-  BROKEN   = File.expand_path("fixtures/examples_broken.md", __dir__)
+  # The agnostic server's, not a copy: it is re-signed whenever the examples are.
+  BROKEN   = File.expand_path("../../server/spec/fixtures/examples_broken.md", __dir__)
 
   def test_the_example_chain_breaks_no_rule_it_is_an_example_of
     skip "node is not installed" unless node?
@@ -70,6 +77,29 @@ class ExamplesSpec < Minitest::Test
         assert found.any? { |line| line.include?(hash[0, 8]) },
                "the checker accepted #{hash[0, 8]}, which breaks a rule"
       end
+    end
+  end
+
+  # RULE: the account posts its own quorum; its adjudicator only endorses. The
+  # same quorum posted by Tim, the adjudicator, is refused.
+  def test_a_quorum_posted_by_the_adjudicator_is_rejected
+    skip "node is not installed" unless node?
+
+    records = read(EXAMPLES).scan(/^payload:   (.+)$/).map { |(payload)| JSON.parse(payload) }
+    quorum = records.find { |r| r["kind"] == "quorum" }
+    tim = Ed25519::SigningKey.new(Digest::SHA256.digest("reputablechat example key: tim"))
+    pubkey = ReputableChat::Cryptography::Signature.encode(tim.verify_key.to_bytes)
+    # Tim's account ID, from any record of his that names it.
+    id = records.find { |r| r["pubkey"] == pubkey && r["id"] }.fetch("id")
+
+    payload = ReputableChat::Cryptography::Canonical.dump(quorum.merge("id" => id, "pubkey" => pubkey))
+    signature = ReputableChat::Cryptography::Signature.encode(tim.sign(payload.b))
+    hash = ReputableChat::Cryptography::Record.digest(payload: payload, signature: signature)
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "examples.md")
+      File.write(path, "#{read(EXAMPLES)}\n```\npayload:   #{payload}\nsignature: #{signature}\nhash:      #{hash}\n```\n")
+      assert_equal ["PROBLEM\t#{hash[0, 8]} is a quorum its own account did not post"], run_checker(path).grep(/^PROBLEM/)
     end
   end
 

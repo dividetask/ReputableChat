@@ -31,7 +31,11 @@ class RulesTextSpec < Minitest::Test
     "the contest"                    => [/contests that change|change replacing it/, 2],
     "who may change the master key"  => [/Signed with the current master key/, 7],
     "what conflicts"                 => [/conflict when both change the same key/, 8],
-    "when an account is disputed"    => [/An account is disputed, as seen by a record/, 8],
+    "what relying on a record is"    => [/A record relies on another when/, 8],
+    "when a record is disputed"      => [/A record is disputed, as seen by a record/, 8],
+    "when an account is disputed"    => [/An account is disputed while/, 8],
+    "what a quorum confirms"         => [/A quorum confirms the records it names/, 8],
+    "who posts a quorum"             => [/The account posts its quorum/, 7],
     "what a quorum may name"         => [/quorum is valid only if|one a quorum may confirm/, 7],
     "the heartbeat interval"         => [/at least 480 seconds after/, 10],
     "the orphan rule"                => [/is orphaned by a heartbeat/, 10]

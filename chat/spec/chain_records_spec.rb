@@ -110,6 +110,90 @@ class ChainRecordsSpec < Minitest::Test
     assert_refused(/already has an account/)
   end
 
+  # RULE: the handle is optional on an identity declaration.
+  def test_a_declaration_needs_no_handle
+    log_in
+    result = send_record(Payload.identity(pubkey: @me.pubkey, bio: "nameless", ack: [@genesis.hash], ts: now))
+    assert_equal 200, last_response.status, last_response.body
+
+    get "/api/identity/#{result['account']}"
+    payload = JSON.parse(json["identity"]["payload"])
+    refute payload.key?("title")
+    assert_equal "nameless", payload["body"]
+  end
+
+  # --- disputes --------------------------------------------------------------------
+
+  # Two devices of one account each move it to a new key, neither seeing the
+  # other. Returns the changes, and a message signed with the first one's key.
+  def split_my_keys(adjudicator)
+    declare_me(adjudicators: [adjudicator.id])
+    @kept, @lost = new_key, new_key
+    changes = [@kept, @lost].map do |key|
+      result = send_record(Payload.notice(id: @me.id, pubkey: @me.pubkey, kind: "key-change", body: key_of(key),
+                                          ack: [@me.id], ts: now))
+      assert_equal 200, last_response.status, last_response.body
+      result["hash"]
+    end
+    @moved = Account.new(@kept, @me.id)
+    log_in(@moved)
+    signed = send_record(Payload.message(id: @me.id, pubkey: @moved.pubkey, body: "new key", ack: [changes.first],
+                                         ts: now), key: @kept)
+    assert_equal 200, last_response.status, last_response.body
+    [*changes, signed["hash"]]
+  end
+
+  def an_adjudicator
+    judge = Account.new(new_key)
+    log_in(judge)
+    judge.id = send_record(Payload.identity(pubkey: judge.pubkey, handle: "judge", ack: [@genesis.hash], ts: now),
+                           key: judge.working)["account"]
+    judge
+  end
+
+  def state_of(hash)
+    get "/api/record/#{hash}"
+    json["record"]["state"]
+  end
+
+  # RULE: a record is disputed only when it conflicts or relies on something
+  # disputed. The rest of a disputed account's messages stand.
+  def test_only_what_conflicts_or_relies_on_it_is_served_as_disputed
+    judge = an_adjudicator
+    first, second, signed = split_my_keys(judge)
+    log_in
+    ordinary = say("nothing to do with it")["hash"]
+
+    get "/api/messages"
+    states = json["messages"].to_h { |m| [m["hash"], m["state"]] }
+    assert_equal "valid", states[ordinary], "an ordinary message of a disputed account"
+    assert_equal "disputed", states[signed], "a message signed with a disputed key"
+    assert_equal %w[disputed disputed], [state_of(first), state_of(second)]
+  end
+
+  # RULE: the account posts its own quorum, and an adjudicator only endorses.
+  def test_the_account_posts_its_quorum_and_its_adjudicator_cannot
+    judge = an_adjudicator
+    first, second, = split_my_keys(judge)
+
+    log_in(judge)
+    endorsement = send_record(Payload.message(id: judge.id, pubkey: judge.pubkey, body: "Checked in person.",
+                                              ack: [judge.id, first, second], endorse: [first], ts: now), key: judge.working)["hash"]
+    assert_equal 200, last_response.status, last_response.body
+
+    quorum = lambda do |account|
+      send_record(Payload.notice(id: account.id, pubkey: account.pubkey, kind: "quorum", body: "", target: [first],
+                                 endorse: [endorsement], ack: [endorsement], ts: now), key: account.working)
+    end
+    quorum.call(judge)
+    assert_refused(/posted by its account/)
+
+    log_in(@moved)
+    quorum.call(@moved)
+    assert_equal 200, last_response.status, last_response.body
+    assert_equal %w[confirmed void], [state_of(first), state_of(second)]
+  end
+
   # --- what the server checks ------------------------------------------------------
 
   # RULE: the hash the server serves is the hash of what it serves, so a reader

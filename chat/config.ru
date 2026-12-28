@@ -31,6 +31,7 @@ ReputableChat::App.chain = ReputableChat::ChainClient.new(settings.fetch("chain_
 # Puma loads this file before it binds.
 ReputableChat::Chain::Connection.wait_until_live(ReputableChat::App.chain)
 ReputableChat::Chain::Connection.connect!(ReputableChat::App.chain, genesis: ReputableChat::App.genesis)
+ReputableChat::App.store.refuse_another_genesis(ReputableChat::App.genesis.hash)
 ReputableChat::App.mirror = ReputableChat::Chain::Mirror.new(
   ReputableChat::App.store, ReputableChat::App.chain, chat_notices: ReputableChat::App::NOTICE_KINDS
 )

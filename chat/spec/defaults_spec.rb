@@ -89,9 +89,15 @@ class DefaultsSpec < Minitest::Test
   # A declaration that cannot be read yields nothing rather than a broken
   # profile, so a bad genesis shows a fingerprint instead of a wrong name.
   def test_an_unreadable_declaration_yields_no_profile
-    assert_nil defaults.fetch("genesis_profile_no_handle")
     assert_nil defaults.fetch("genesis_profile_malformed")
     assert_nil defaults.fetch("genesis_profile_missing")
+  end
+
+  # RULE: the handle is optional on an identity declaration, so one without it
+  # still gives its bio and avatar.
+  def test_a_declaration_without_a_handle_still_gives_a_profile
+    assert_equal({ "handle" => nil, "bio" => "Nameless.", "icon" => "a.webp" },
+                 defaults.fetch("genesis_profile_no_handle"))
   end
 
   # RULE: the seeded profile must not beat an identity declaration a default
