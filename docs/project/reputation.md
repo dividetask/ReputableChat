@@ -22,6 +22,12 @@ Friending plus a maxed-out curve reaches exactly +1, the most a rating can be.
 
 **These are the default values and can be overwritten by a user's config file.**
 
+Reactions stay with the server that serves the messages they are on; what reaches the chain is the rating they came to.
+
+## Rating somebody with no account
+
+A rating may be of an outside name, such as a Reddit user: the rules (section 4) suggest one way to write it, in the case the site displays, so that everybody rating the same person rates the same subject. It counts as any rating does. An outside name publishes no ratings, so the walk ends there, and nobody can claim one: if the person later makes an account, that account starts with no reputation.
+
 ## The vote curve
 
 ```

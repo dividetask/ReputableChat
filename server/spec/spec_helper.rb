@@ -16,10 +16,13 @@ require "yaml"
 require "agnostic/settings"
 require "agnostic/store"
 require "examples"
+require "ratings"
 
 # A chain in memory, starting from the example genesis, with a clock the test
 # controls.
 module ChainHelpers
+  include Ratings
+
   EXAMPLE_GENESIS_TS = 1_790_200_000
 
   def setup_chain(settings: Agnostic::Settings.new({}, env: {}))
@@ -48,7 +51,10 @@ module ChainHelpers
   def sign(signer, fields, field: "pubkey")
     fields = { "body" => "", "ts" => @now }.merge(fields)
     fields[field] ||= pub(signer)
-    fields["type"] ||= "reputablechat:message:#{version}"
+    unless fields["type"]
+      fields["type"] = "reputablechat:attestation:#{version}"
+      fields["scores"] ||= {}
+    end
     Agnostic::HostAccount.sign(key(signer), fields)
   end
 

@@ -19,8 +19,8 @@ class HeartbeatSpec < Minitest::Test
   def own_beats = @store.by_account(@host.id, kind: "heartbeat")
 
   def test_the_first_heartbeat_acknowledges_everything_nothing_else_does
-    a = accept(post("bob", @bob, ack: [@bob], body: "a"))
-    b = accept(post("bob", @bob, ack: [@bob], body: "b"))
+    a = accept(post("bob", @bob, ack: [@bob], scores: rating("a")))
+    b = accept(post("bob", @bob, ack: [@bob], scores: rating("b")))
     assert_equal :accepted, @heartbeat.beat.status
 
     assert_equal [a.digest, b.digest, @host.id].sort, own_beats.last.ack
@@ -54,7 +54,7 @@ class HeartbeatSpec < Minitest::Test
   def relay_leaves_behind(joined)
     other = Agnostic::HostAccount.new(signing_key: key("relay"), declaration: declare("relay", ack: [@bob]))
     beats = [accept(other.sign("heartbeat", { "ack" => [other.id, *joined].sort, "body" => "", "ts" => @now }))]
-    stale = accept(post("bob", @bob, ack: [beats.first.digest], body: "left behind"))
+    stale = accept(post("bob", @bob, ack: [beats.first.digest], scores: rating("left behind")))
     257.times { beats << accept(other.sign("heartbeat", { "ack" => [beats.last.digest], "body" => "", "ts" => @now += 480 })) }
     [stale, beats.last]
   end

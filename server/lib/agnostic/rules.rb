@@ -18,16 +18,27 @@ module Agnostic
   # than invalid.
   class Rules
     VERSION = "v0.001"
-    TYPES = %w[attestation heartbeat identity message notice reaction release].freeze
+    TYPES = %w[attestation heartbeat identity notice release].freeze
     TYPE_PART = /\A[a-z0-9.-]{1,32}\z/
 
     ACK_RECORDS = 16
     HEARTBEAT_ACK_BYTES = 1_048_576
     LIST_RECORDS = 256
-    FILES = 16
     ADJUDICATORS = 16
     SCORE_BYTES = 1_048_576
-    HEARTBEAT_FIELDS = %w[type id pubkey mpubkey ack body ts endorse].freeze
+    # Sections 3 and 4: what any record may hold, and what each type adds. A
+    # field in neither makes the record invalid, so that nobody can put on
+    # every server what the rules give no use.
+    COMMON_FIELDS = %w[type id pubkey mpubkey ack body ts endorse].freeze
+    TYPE_FIELDS = {
+      "identity" => %w[title file url epubkey adjudicators transfer],
+      "attestation" => %w[scores derived transfer],
+      "notice" => %w[kind target transfer],
+      "heartbeat" => [],
+      "release" => %w[rules transfer]
+    }.freeze
+    NOTICE_KINDS = %w[compromised key-change master-key-change quorum].freeze
+    KEY_CHANGES = %w[key-change master-key-change].freeze
     HEARTBEAT_FLOOR = 480
     SPLIT_BEATS = 256
     QUORUM_BEATS = 6
@@ -77,7 +88,7 @@ module Agnostic
       signed(record, problems) if problems.empty?
     end
 
-    # Section 2.
+    # Section 3.
     def common(record, problems)
       type(record, problems)
       return unless problems.empty?
@@ -95,14 +106,23 @@ module Agnostic
       problems.push("body must be Text of at most 16,000 bytes") unless Formats.text?(record["body"], max: 16_000)
       problems.push("ts must be a timestamp") unless Formats.timestamp?(record["ts"])
       rules_field(record, problems)
-      optional(record, problems)
+      defined_fields(record, problems)
+      record_lists(record, problems)
+    end
+
+    def defined_fields(record, problems)
+      extra = record.fields.keys - COMMON_FIELDS - TYPE_FIELDS.fetch(record.kind)
+      extra -= %w[rules] # judged by rules_field
+      return if extra.empty?
+
+      problems.push("a record of type #{record.kind} carries #{extra.sort.join(', ')}, beyond what it may hold")
     end
 
     def type(record, problems)
       parts = record.type_parts
-      unless Formats.text?(record["type"], min: 1, max: 128) && parts.size >= 3 && parts[0] == "reputablechat" &&
+      unless Formats.text?(record["type"], min: 1, max: 128) && parts.size == 3 && parts[0] == "reputablechat" &&
              parts[1..].all? { |p| p.match?(TYPE_PART) } && TYPES.include?(parts[1])
-        return problems.push("type must be reputablechat:<record type>:<rules version>, in at most 128 bytes")
+        return problems.push("type must be reputablechat:<record type>:<rules version> and nothing further")
       end
       if record.release?
         problems.push("a release carries a rules version other than the one it follows") if record.version == VERSION
@@ -133,33 +153,34 @@ module Agnostic
       end
     end
 
-    def optional(record, problems)
+    def record_lists(record, problems)
       %w[target endorse].each do |field|
         next unless record.key?(field)
 
         problems.push("#{field} must be a sorted list of at most 256 record hashes with no duplicates") unless
           Formats.hash_list?(record[field], max: LIST_RECORDS)
       end
-      if record.key?("title") && !Formats.text?(record["title"], min: 1, max: 280)
-        problems.push("title must be Text of 1 to 280 bytes")
-      end
-      if record.key?("file")
-        files = record["file"]
-        problems.push("file must list at most 16 files with no duplicates") unless
-          files.is_a?(Array) && files.size <= FILES && files.all? { |f| Formats.file?(f) } && files.uniq.size == files.size
-      end
-      if record.key?("url") && !(Formats.text?(record["url"], min: 1, max: 2_048) && !record["url"].match?(/[[:space:]]/))
-        problems.push("url must be Text of 1 to 2,048 bytes with no whitespace")
-      end
-      if record.key?("lang") && !(Formats.text?(record["lang"], min: 1, max: 35) && record["lang"].match?(/\A[A-Za-z0-9-]+\z/))
-        problems.push("lang must be 1 to 35 bytes of letters, digits and hyphens")
-      end
     end
 
-    # Section 3.
+    # Sections 4 and 5: a body has a use on an identity declaration, a key
+    # change and a release, and is empty everywhere else.
+    def empty_body(record, problems)
+      what = record.kind == "notice" ? "#{record['kind']} notice" : record.kind
+      problems.push("the body of this record (#{what}) is empty") unless record["body"] == ""
+    end
+
+    # Section 4.
     def identity_structure(record, problems)
       if record.key?("title") && !Formats.text?(record["title"], min: 1, max: 64)
         problems.push("an identity declaration's title, its handle, must be 1 to 64 bytes")
+      end
+      if record.key?("file")
+        files = record["file"]
+        problems.push("file, the avatar, must be a list of one file: a SHA-256, a dot and a name that is Text, " \
+                      "at most 255 bytes in all") unless files.is_a?(Array) && files.size == 1 && Formats.file?(files.first)
+      end
+      if record.key?("url") && !(Formats.text?(record["url"], min: 1, max: 2_048) && !record["url"].match?(/[[:space:]]/))
+        problems.push("url must be Text of 1 to 2,048 bytes with no whitespace")
       end
       problems.push("epubkey must be an encryption key") if record.key?("epubkey") && !Formats.encryption_key?(record["epubkey"])
       return unless record.key?("adjudicators")
@@ -169,8 +190,8 @@ module Agnostic
         list.is_a?(Array) && list.size <= ADJUDICATORS && list.all? { |a| Formats.record_hash?(a) } && list.uniq.size == list.size
     end
 
-    # Section 4.
     def attestation_structure(record, problems)
+      empty_body(record, problems)
       return problems.push("an attestation requires scores") unless record["scores"].is_a?(Hash)
 
       %w[scores derived].each do |field|
@@ -193,39 +214,27 @@ module Agnostic
         score.values.all? { |v| Formats.decimal?(v) && Formats.decimal(v).abs <= 1 }
     end
 
-    # Section 5: a message has no meaning beyond its fields.
-    def message_structure(_record, _problems); end
-
-    # Section 6.
-    def reaction_structure(record, problems)
-      problems.push("a reaction requires target") if record.target.empty?
-    end
-
-    # Section 7.
+    # Section 5.
     def notice_structure(record, problems)
-      return problems.push("a notice requires kind, 1 to 64 bytes") unless Formats.text?(record["kind"], min: 1, max: 64)
+      kind = record["kind"]
+      return problems.push("a notice requires kind, one of #{NOTICE_KINDS.join(', ')}") unless NOTICE_KINDS.include?(kind)
 
-      case record["kind"]
-      when "compromised"
-        problems.push("a compromised notice requires target") if record.target.empty?
-      when "key-change", "master-key-change"
-        problems.push("a #{record['kind']} notice's body is the new key and nothing else") unless Formats.signing_key?(record["body"])
-      when "quorum"
-        problems.push("a quorum names at least one record in target") if record.target.empty?
+      if KEY_CHANGES.include?(kind)
+        problems.push("a #{kind} notice's body is the new key and nothing else") unless Formats.signing_key?(record["body"])
+        problems.push("a #{kind} notice carries target, beyond what it may hold") if record.key?("target")
+      else
+        empty_body(record, problems)
+        problems.push("a #{kind} notice requires target, naming at least one record") if record.target.empty?
       end
     end
 
-    # Section 9.
+    # Section 9: a release's rules are checked with the common fields.
     def release_structure(_record, _problems); end
 
-    # Section 10.
-    def heartbeat_structure(record, problems)
-      extra = record.fields.keys - HEARTBEAT_FIELDS
-      problems.push("a heartbeat carries #{extra.sort.join(', ')}, beyond what it may hold") unless extra.empty?
-      problems.push("a heartbeat's body is empty") unless record["body"] == ""
-    end
+    # Section 8.
+    def heartbeat_structure(record, problems) = empty_body(record, problems)
 
-    # Section 2, transfer.
+    # Section 6.
     def transfer_structure(record, problems)
       t = record["transfer"]
       return problems.push("transfer must be an object") unless t.is_a?(Hash)
@@ -253,7 +262,7 @@ module Agnostic
         Formats.strictly_sorted?(out.map { |o| o["to"] })
     end
 
-    # Section 1: the signature verifies against pubkey or mpubkey.
+    # Section 2: the signature verifies against pubkey or mpubkey.
     def signed(record, problems)
       fields = %w[pubkey mpubkey].select do |field|
         record.key?(field) && Keys.verify(record[field], record.signature, record.payload)
@@ -295,7 +304,7 @@ module Agnostic
       record.subject = record.account
     end
 
-    # Section 2, ack, and section 9: every record named shares this record's
+    # Section 9: every record named shares this record's
     # version, except that a release names records of the version before it.
     # The newest rules any record here acknowledges are therefore its own.
     def ack_versions(record, acked, problems)
@@ -310,7 +319,7 @@ module Agnostic
       end
     end
 
-    # Section 2, account ID: the first declaration it names is in its history.
+    # Section 3, id: the first declaration it names is in its history.
     def account(record, view, problems)
       return if record.first_declaration?
 
@@ -320,7 +329,7 @@ module Agnostic
       relies(record, first.digest)
     end
 
-    # Section 2, working key: which keys may sign, and when signing contests.
+    # Section 5: which keys may sign, and when signing contests.
     def signer(record, view, problems)
       verified = record.facts["verified"]
       if record.first_declaration?
@@ -345,7 +354,7 @@ module Agnostic
       record.signer = record[field]
     end
 
-    # Section 7.
+    # Section 5.
     def notice(record, view, problems)
       case record.notice_kind
       when "compromised" then compromised(record, view, problems)
@@ -456,7 +465,9 @@ module Agnostic
     end
 
     # The master key prevails through the quorum: once a master-signed key
-    # change is in dispute, only what the master key reached can be named.
+    # change is in dispute, only what the master key reached can be named --
+    # or an adjudicator's compromised notice against what it did not reach,
+    # since an adjudicator has no key of the account's to sign with.
     def master_only(named, view, disputes, problems)
       master_changes = KeyState::FIELDS.keys.flat_map do |kind|
         view.records_of(named.subject, kind: "notice", notice_kind: kind)
@@ -466,9 +477,16 @@ module Agnostic
         (KeyState::FIELDS.key?(r.notice_kind) && r.signer_field == "mpubkey") || replaced.include?(r.signer)
       end
       return unless triggered
-      return if named.signer_field == "mpubkey" || master_changes.any? { |c| c["body"] == named.signer }
 
-      problems.push("with a master-signed key change in dispute, a quorum names only what the master key signed or introduced")
+      reached = ->(r) { r.signer_field == "mpubkey" || master_changes.any? { |c| c["body"] == r.signer } }
+      if named.account == named.subject
+        return if reached.call(named)
+      elsif store.fetch_many(named.target).none?(&reached)
+        return
+      end
+
+      problems.push("with a master-signed key change in dispute, a quorum names only what the master key signed or introduced, " \
+                    "or an adjudicator's notice against what it did not")
     end
 
     def count(record, named, view, disputes, problems)
@@ -488,13 +506,13 @@ module Agnostic
       []
     end
 
-    # Section 8: a record relies on another when it would not be valid without
+    # Section 7: a record relies on another when it would not be valid without
     # it. Noted as the check finds it, for a quorum to confirm with it.
     def relies(record, *hashes)
       record.facts["relies"] = (Array(record.facts["relies"]) | hashes.compact).sort
     end
 
-    # Section 11.
+    # Section 6.
     def transfer(record, view, problems)
       t = record.transfer
       currency = Currency.of(record)
@@ -535,7 +553,7 @@ module Agnostic
       problems.push("the transfer spends #{Formats.write(total)} and makes #{Formats.write(made)}") unless made == total
     end
 
-    # Section 11, double spends: no record endorses both spends, nor a spend
+    # Section 6, double spends: no record endorses both spends, nor a spend
     # once the issuer has chosen the other.
     def endorsed_spends(record, view, problems)
       spends = store.fetch_many(record.endorse).select { |r| r.transfer&.key?("in") }
@@ -559,7 +577,7 @@ module Agnostic
       end
     end
 
-    # Section 10.
+    # Section 8.
     def heartbeat(record, view, problems)
       latest = view.newest_beat(record.account)
       previous = latest ? view.within(store.beats_at(record.account, latest)) : []
@@ -575,7 +593,7 @@ module Agnostic
       record.beat_index = (latest || 0) + 1
     end
 
-    # Section 10, split: no history holds both a record and a heartbeat that
+    # Section 8: no history holds both a record and a heartbeat that
     # orphaned it.
     def split(_record, view, problems)
       store.heartbeat_authors.each do |author|

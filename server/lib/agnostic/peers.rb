@@ -276,7 +276,7 @@ module Agnostic
 
     # After catching up: takes each server's latest records -- what nothing on
     # it acknowledges yet -- with whatever of their history is missing here,
-    # and looks for a chain split (section 10): a server holding a record the
+    # and looks for a chain split (section 8): a server holding a record the
     # rules refuse for holding both sides of one, or the servers' latest
     # records, taken together, holding a record and the heartbeat that
     # orphaned it. Returns what it found (problems, one line each, empty when

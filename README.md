@@ -1,8 +1,8 @@
 # ReputableChat
 
-A chain of signed records, the agnostic server that holds it, and the apps built on it. The server is developed on the `Agnostic-Server-V0` branch, which holds nothing else, so a machine that only wants to run the chain needs only that branch. The apps -- the chat among them -- live on their own branches, in their own directories beside `server/`, and merge it.
+A chain of signed records, the agnostic server that holds it, and the apps built on it. The chain carries reputation, currency, the rules and the addresses of servers; messages, listings and everything else an app handles stay on the server that serves them. The server is developed on the `Agnostic-Server-V0` branch, which holds nothing else, so a machine that only wants to run the chain needs only that branch. The apps -- the chat among them -- live on their own branches, in their own directories beside `server/`, and merge it.
 
-Every signed record names the most recent records its author had seen, which makes the history a chain: a record cannot be quietly removed, back-dated, or shown to one person and not another. Records are anchored into it only when somebody acknowledges them, so being unvouched for means being left out -- which is also what a sybil cannot buy its way past.
+Every signed record names the most recent records its author had seen, which makes the history a chain: a record cannot be quietly removed, back-dated, or shown to one person and not another. Servers' heartbeats acknowledge every valid record, whoever signed it; what an account nobody has rated lacks is reputation, so nobody is shown what it says.
 
 The server knows the chain and its rules and nothing about any app. It checks every record against [the rules](docs/project/rules/v0.001.md) before acknowledging it, stores records and serves them back unchanged, publishes heartbeats with its own host account, and syncs with other servers. It never sees a user's seed, holds no private key but its own host account's, and never computes a reputation: reputation is subjective, and belongs to the apps and the people using them.
 

@@ -15,7 +15,7 @@ class SweepSpec < Minitest::Test
   end
 
   def note(body)
-    record = @alpha.host.sign("message", { "ack" => [@alpha.store.frontier.last.digest], "body" => body, "ts" => @now })
+    record = @alpha.host.sign("attestation", { "ack" => [@alpha.store.frontier.last.digest], "body" => "", "scores" => rating(body), "ts" => @now })
     assert_equal :accepted, @alpha.ingest.submit(record).status
     record
   end
@@ -239,8 +239,8 @@ class SplitCheckSpec < Minitest::Test
     first = relay.host.sign("heartbeat", { "ack" => [relay.host.id], "body" => "", "ts" => @now })
     relay.ingest.submit(first)
     alpha.ingest.submit(first)
-    stale = alpha.host.sign("message", { "ack" => [alpha.heartbeat.previous.digest, first.digest].sort,
-                                         "body" => "left behind", "ts" => @now })
+    stale = alpha.host.sign("attestation", { "ack" => [alpha.heartbeat.previous.digest, first.digest].sort,
+                                         "body" => "", "scores" => rating("left behind"), "ts" => @now })
     alpha.ingest.submit(stale)
     beats = [first]
     257.times do

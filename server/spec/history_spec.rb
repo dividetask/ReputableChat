@@ -27,7 +27,7 @@ class HistorySpec < Minitest::Test
     @beats[name].last
   end
 
-  def note(name, ack:, body: "") = accept(post(name, account(name), ack: (ack + [account(name)]).uniq, body: body, ts: @now += 1))
+  def note(name, ack:) = accept(post(name, account(name), ack: (ack + [account(name)]).uniq, ts: @now += 1))
 
   def stored = @store.db[:records].order(:seq).select_map(:hash)
 
@@ -57,13 +57,13 @@ class HistorySpec < Minitest::Test
   # late, and one publisher's line forking: past the fork the history is
   # listed in full, and must agree all the same.
   def test_histories_across_heartbeats_and_a_fork_are_the_same_listed_or_not
-    left = note("carol", ack: [@carol], body: "left behind")
+    left = note("carol", ack: [@carol])
     6.times do |i|
       beat("bob", ack: i.even? ? [@beats["carol"].last&.digest].compact : [])
-      note("carol", ack: [@beats["bob"].last.digest], body: "after #{i}")
+      note("carol", ack: [@beats["bob"].last.digest])
       beat("carol", ack: [@beats["bob"].last.digest])
     end
-    joined = note("bob", ack: [left.digest, @beats["carol"].last.digest], body: "joined late")
+    joined = note("bob", ack: [left.digest, @beats["carol"].last.digest])
 
     base = @beats["bob"].last
     @beats["bob"] << beat("bob", ack: [joined.digest])
@@ -71,7 +71,7 @@ class HistorySpec < Minitest::Test
     twin = accept(post("bob", @bob, ack: [base.digest], ts: @now += 480, type: "reputablechat:heartbeat:#{version}"))
     @beats["bob"] << twin
     3.times { beat("bob") }
-    note("carol", ack: [twin.digest, @beats["bob"].last.digest], body: "holds both branches")
+    note("carol", ack: [twin.digest, @beats["bob"].last.digest])
 
     refute_equal Float::INFINITY, @store.first_fork(@bob), "the line forked"
     assert_histories_are_exact

@@ -2,8 +2,9 @@
 
 A server for the chain and nothing else. It knows records and the rules
 ([docs/project/rules/v0.001.md](../docs/project/rules/v0.001.md)), and nothing
-about the apps built on them: a chat message and a forum post are both records
-of type `message`, and the further parts of a type are not its business.
+about the apps built on them. Messages, listings and votes never reach it: they
+stay with the app that serves them, and a record holding anything the rules do
+not define is refused.
 
 What it does:
 
@@ -86,7 +87,7 @@ it has caught up (see **Catching up**), and acknowledges the latest
 heartbeats it caught up to -- at most 16, heartbeats first, the genesis only
 when there is nothing else. A declaration acknowledging nothing newer than
 the genesis would be left behind by any server with more than 256 heartbeats
-(section 10), and could never be joined. Its handle, bio and `url` come from
+(section 8), and could never be joined. Its handle, bio and `url` come from
 `host:` in `config/server.yml`; when any of them changes, going live
 publishes a new declaration. The `url` is where other servers reach this one -- a server is
 known by its account, so a server that wants live updates from its peers
@@ -107,7 +108,7 @@ nothing for who wrote it: the server computes no reputation, so it has nothing
 to decide with. A release is never named, because a heartbeat of v0.001 may
 acknowledge only v0.001 records.
 
-If acknowledging everything would hold both sides of a split (section 10), it
+If acknowledging everything would hold both sides of a split (section 8), it
 leaves out the side its own account is not on.
 
 ## Syncing
@@ -176,7 +177,7 @@ those servers for its latest records -- what nothing on it acknowledges yet
 -- and fetches whatever of their history it lacks. If one of them holds a
 record the rules refuse for holding both sides of a split, or their latest
 records taken together hold a record and the heartbeat that orphaned it
-(section 10), the server stops and waits for its administrator to pick a side.
+(section 8), the server stops and waits for its administrator to pick a side.
 
 **Not listening until then.** Until a server has caught up -- and after a
 split, until a side is picked -- it has published nothing, not even its
@@ -285,8 +286,8 @@ listener](#the-local-listener), the only place one is taken:
 {"app": "chat", "account": "<account ID>", "reputation": "0.004", "trust": "0"}
 ```
 
-- `app` names the app, as the further part of its record types does
-  (`:chat`): lowercase letters, digits and `_`.
+- `app` names the app: lowercase letters, digits and `_`. It stays on this
+  machine; no record names an app.
 - `reputation` and `trust` are decimals from -1 to 1, spelled as the rules
   spell one. An app may move both: it knows more than whether a server
   answers.
@@ -416,9 +417,6 @@ a peer every record in an order it can accept them in.
 Where the rules leave room, this is how the server reads them. Each is a
 decision someone may want to make differently.
 
-- **Fields the rules do not list are accepted**, except on a heartbeat (which
-  "may hold endorse, and nothing else"), inside a transfer, inside an output,
-  and inside a score.
 - **Whitespace and control characters** are Unicode's: Text may not start or
   end with White_Space, and holds no Cc character but tab, newline and return.
 - **A key or signature has one spelling.** Base64url that decodes to the right
@@ -441,19 +439,14 @@ decision someone may want to make differently.
   with it counted. Only a record relying on one of those directly makes its
   account one that may post.
 - **Two spends of one output** are left to the issuer. A quorum may confirm a
-  spend, but voids its rival only through the issuer's choice (section 11).
-- **"Current keys"** are the newest: a key change is signed with the newest
-  working or master key, and a master key change with the newest master key.
-  Signing with an allowed key that is not the newest is what contests.
-- **A later declaration proposes new adjudicators only when it carries the
-  field.** An empty list proposes the developer's account.
+  spend, but voids its rival only through the issuer's choice (section 6).
 - **A compromised notice names records in its own history**, since that is
   where the account they belong to is found.
 - **An issuer's endorsement counts as choosing** only when the issuer is not
   disputed as seen by the endorsing record, so a record endorsing the other
   spend is refused only after a choice that counts.
-- **Releases are accepted, the rules after them are not.** A release is a
-  v0.001 record and is checked as one. A record of any other version is
+- **Releases are accepted, the rules after them are not.** A release carries
+  the new version and is checked against v0.001, the rules it follows. A record of any other version is
   refused, since this server cannot tell whether it is valid. Following a new
   version means implementing it here.
 - **The clock guideline** ("servers refuse records whose ts is far from their

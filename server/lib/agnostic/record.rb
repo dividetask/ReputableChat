@@ -30,7 +30,7 @@ module Agnostic
     end
 
     # The record hash: SHA-256 over the canonical payload, a newline and the
-    # signature (section 1). Neither half can hold a raw newline, so one pair
+    # signature (section 2). Neither half can hold a raw newline, so one pair
     # of strings gives any one hash; nil when either half is not a string or
     # holds one. Named digest because Object#hash is Ruby's own.
     def digest

@@ -23,7 +23,7 @@ class ExamplesSpec < Minitest::Test
   end
 
   def test_the_example_chain_is_read_in_full
-    assert_operator Examples.records.size, :>, 40
+    assert_operator Examples.records.size, :>, 30
   end
 
   # Exactly one example signs with a key a change superseded: the thief still
@@ -38,7 +38,10 @@ class ExamplesSpec < Minitest::Test
   # written to break one rule each must be refused, and for that rule.
   def test_each_broken_example_is_refused_for_the_rule_it_breaks
     load_examples
-    expected = { "early" => /480 seconds/, "unsorted" => /sorted/, "unbalanced" => /spends 99 and makes 98/ }
+    expected = { "early" => /480 seconds/, "unsorted" => /sorted/, "unbalanced" => /spends 99 and makes 98/,
+                 "overlong-file" => /at most 255 bytes/, "file-control-character" => /a name that is Text/,
+                 "message" => /type must be/, "app-label" => /nothing further/,
+                 "undefined-field" => /carries note/, "content-in-body" => /is empty/, "undefined-notice" => /requires kind/ }
 
     assert_equal expected.keys.sort, Examples.broken.keys.sort
     Examples.broken.each { |name, record| refuse(record, expected.fetch(name)) }
@@ -47,8 +50,8 @@ class ExamplesSpec < Minitest::Test
   # The states the examples describe in prose. Dana's change is confirmed; the
   # thief's change it superseded and acknowledged is neither confirmed nor
   # void, since her change does not rely on it and nothing disputed it: it is
-  # valid, and its key obsolete. The thief's message, which contested hers,
-  # is void. Of Alice's double spend the payment stands and the lunch is void.
+  # valid, and its key obsolete. The thief's attestation, which contested hers,
+  # is void. Of Alice's double spend the payment stands and the other spend is void.
   # Alice's earlier working-key change is in the history of the change her
   # quorum named, but that one is signed with her master key and does not
   # rely on it: it stays valid, its key obsolete, and the release she signed
@@ -58,13 +61,13 @@ class ExamplesSpec < Minitest::Test
     accounts = Agnostic::Accounts.new(store: @store, genesis: @genesis)
     state = ->(prefix) { accounts.state(Examples.records.find { |r| r.digest.start_with?(prefix) }.digest) }
 
-    assert_equal "valid", state.call("e9425194"), "the thief's key change, which Dana's acknowledges but does not rely on"
-    assert_equal "void", state.call("55016e59"), "the thief's message"
-    assert_equal "confirmed", state.call("fadd29fb"), "Dana's key change"
-    assert_equal "confirmed", state.call("3e886f60"), "Alice's payment"
-    assert_equal "void", state.call("20a0f926"), "Alice's lunch"
-    assert_equal "void", state.call("35eb6dbc"), "the change made with Alice's stolen master key"
-    assert_equal "valid", state.call("f2409cdf"), "Alice's earlier change, which the named one does not rely on"
-    assert_equal "valid", state.call("1045791a"), "the release Alice signed with that change's key"
+    assert_equal "valid", state.call("fba5ff79"), "the thief's key change, which Dana's acknowledges but does not rely on"
+    assert_equal "void", state.call("d71f3a67"), "the thief's attestation"
+    assert_equal "confirmed", state.call("906158e6"), "Dana's key change"
+    assert_equal "confirmed", state.call("1369adc6"), "Alice's payment"
+    assert_equal "void", state.call("6dd853dc"), "Alice's second spend"
+    assert_equal "void", state.call("b0d06155"), "the change made with Alice's stolen master key"
+    assert_equal "valid", state.call("a14b3216"), "Alice's earlier change, which the named one does not rely on"
+    assert_equal "valid", state.call("ee9aa78f"), "the release Alice signed with that change's key"
   end
 end

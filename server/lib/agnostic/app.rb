@@ -135,7 +135,7 @@ module Agnostic
     # Whether the request came in on the local listener's socket.
     def local?(r) = LocalListener.local?(r.env, server.local_socket)
 
-    # An app's name, as the further part of its record types gives it (:chat).
+    # An app's name, such as chat. It stays on this machine: no record names an app.
     APP_NAME = /\A[a-z][a-z0-9_]{0,31}\z/
 
     # {"app", "account", "reputation", "trust"}: one nudge per app and

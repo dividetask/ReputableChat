@@ -25,7 +25,7 @@ class ApiSpec < Minitest::Test
   end
 
   def signed_note(body, ack: [@server.host.id])
-    @server.host.sign("message", { "ack" => ack, "body" => body, "ts" => Time.now.to_i })
+    @server.host.sign("attestation", { "ack" => ack, "body" => "", "scores" => rating(body), "ts" => Time.now.to_i })
   end
 
   def test_the_overview_names_the_rules_genesis_and_host_account
@@ -90,7 +90,7 @@ class ApiSpec < Minitest::Test
   def test_records_filter_by_type_prefix_account_and_target
     record = signed_note("filtered")
     post_json "/api/records", record.to_wire
-    get "/api/records?type=reputablechat:message:"
+    get "/api/records?type=reputablechat:attestation:"
     assert_equal [record.digest], json["records"].map { |r| r["hash"] }
     get "/api/records?account=#{@server.host.id}"
     assert_includes json["records"].map { |r| r["hash"] }, record.digest
@@ -135,7 +135,7 @@ class ApiSpec < Minitest::Test
 
     get "/api/accounts/#{@server.host.id}"
     assert_equal @server.host.id, JSON.parse(json["declaration"]["payload"]).then { |p| p["id"] || json["declaration"]["hash"] }
-    assert_nil json["attestation"]
+    assert_equal note.payload, json.dig("attestation", "payload")
     assert_equal note.digest, json["latest"]
 
     post_json "/api/accounts", { "accounts" => [@server.host.id, "f" * 64] }

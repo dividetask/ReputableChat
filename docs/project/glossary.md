@@ -6,7 +6,7 @@ One name per thing. **Retired terms** at the bottom is the single list of words 
 
 These are defined in [rules/v0.001.md](rules/v0.001.md), and only there, so that no second definition can drift from it:
 
-record, payload, signature, record hash, text, decimal, signing key, encryption key, record type (`type`), account ID (`id`), working key (`pubkey`), master public key (`mpubkey`), encryption key (`epubkey`), current keys, `ack`, `body`, record timestamp (`ts`), `target`, `endorse`, `transfer`, title (`title`), `file`, `url`, language (`lang`), `rules`, history, validity, identity declaration, avatar, bio, handle, `adjudicators`, attestation, scores, derived, message, reaction, notice, concurrent, conflict, relies on, disputed, compromised (the notice), invalid, tentative, confirmed, void, key change, master key change, quorum, release, heartbeat, orphaned, split, currency, becoming a currency, issuer, output, issuing, double spend, rules version, guideline.
+record, payload, signature, record hash, history, validity, text, decimal, key, file, record type (`type`), account ID (`id`), working key (`pubkey`), master key (`mpubkey`), encryption key (`epubkey`), current keys, `ack`, `ts`, `body`, `endorse`, identity declaration, handle (`title`), bio, avatar (`file`), address (`url`), `adjudicators`, attestation, scores, derived, outside name, notice, `target`, key change, master key change, compromised (the notice), quorum, concurrent, conflict, relies on, tentative, disputed, confirmed, void, obsolete, currency, issuer, `transfer`, output, issuing, destroying, double spend, heartbeat, orphaned, release, `rules`, guideline.
 
 ## The chain
 
@@ -14,15 +14,19 @@ record, payload, signature, record hash, text, decimal, signing key, encryption 
 
 **Genesis account** — the developer's account, which signs the genesis. The same on every server, because there is one network and one chain. Every new account starts with it as a friend. By convention it signs what covers the whole network: releases and the rules. Tim by default, but the handle is only a handle. The development's seed is public on github, production's is not. 
 
-**Host account** — a server's own account. Its first identity declaration acknowledges the genesis, so it hangs off the one chain. The agnostic server makes it on first boot and signs its heartbeats with it, and every app on that server signs as the same account. Where a server has one, a new account starts with it as a second friend. By convention it signs what concerns one server, such as an outage notice, as well as provides initial trust through a verification method for new users. Nothing enforces either convention. [chain.md](chain.md)
+**Host account** — a server's own account. Its first identity declaration acknowledges the genesis, so it hangs off the one chain. The agnostic server makes it on first boot and signs its heartbeats with it, and every app on that server signs as the same account. Where a server has one, a new account starts with it as a second friend. By convention it signs what concerns one server, such as its address, as well as provides initial trust through a verification method for new users. Nothing enforces either convention. [chain.md](chain.md)
 
 **Founding notice** — the first rules, `docs/project/rules/v0.001.md`, as the `rules` field of the genesis record. Not a record of its own. There is one per chain. [chain.md](chain.md)
 
 **Agnostic server** — the server in `server/`: it checks records against the rules, stores and serves them, publishes heartbeats, and exchanges records with other servers, and knows nothing about any app. [server/README.md](../../server/README.md)
 
+**Split** — two sides of the chain that no record can hold together, because a heartbeat on one orphaned a record on the other. The rules do not say which side is right. [server/README.md](../../server/README.md)
+
 **Local listener** — the agnostic server's Unix socket in `host/<environment>/`, which only the apps beside it can open. Uploads on it need no signature, and it alone takes nudges. [server/README.md](../../server/README.md)
 
-**App** — a program that shows some of the chain's records to people, such as the chat or the forum, named by a further part of a record's type after the rules version: `reputablechat:message:v0.001:forum`. The chain ignores that part; each app documents what it means on its own branch. The rules acknowledge apps but do not define them.
+**App** — a program people use that runs beside an agnostic server, such as the chat. It puts accounts, ratings and payments on the chain and keeps everything else itself. No record names an app.
+
+**Message**, **reaction** — what an app's users write and how they respond to it. Signed with an account's key in the form of a record, but not records: they stay with the server that serves them, and the chain refuses them.
 
 **Rules** — the documents in `docs/project/rules/`, one file per version, never edited once published.
 
@@ -84,8 +88,9 @@ Do not reintroduce these; they each have a current name above.
 | transaction | record |
 | transaction timestamp, message timestamp | record timestamp (`ts`) |
 | comment, post (as a noun) | message |
+| `lang`, app label (the further part of a type) | (removed from the chain; each app's own) |
 | emote (as a record), `emote:v1` | reaction |
-| announcement | message or notice |
+| announcement | message |
 | adjustment (`adjustment:v1`) | nothing on the chain; a change waits in the vault for the next attestation |
 | `author`, `publisher` (as a field name) | `pubkey` |
 | public key (as the account's identity) | account ID |

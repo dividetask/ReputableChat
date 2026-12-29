@@ -118,7 +118,7 @@ module Agnostic
     def memo(*key) = @memo.key?(key) ? @memo[key] : (@memo[key] = yield)
   end
 
-  # An account's keys as a view sees them (section 2, working key; section 7).
+  # An account's keys as a view sees them (section 5).
   class KeyState
     FIELDS = { "key-change" => "pubkey", "master-key-change" => "mpubkey" }.freeze
 
@@ -154,7 +154,7 @@ module Agnostic
 
     # The records that introduced this key: the first declaration that set
     # it, or the changes of this kind that moved to it. A record signed with
-    # it relies on them (section 8).
+    # it relies on them (section 7).
     def introduced(field, key)
       from_first = @first && @first[field] == key ? [@first.digest] : []
       from_first + @changes[field].select { |c| c["body"] == key }.map(&:digest)
@@ -180,14 +180,14 @@ module Agnostic
   end
 
   # What is disputed, confirmed and void among an account's records, as a
-  # view sees them (section 8).
+  # view sees them (section 7).
   #
   # Records conflict in pairs: two concurrent changes of the same key; a
   # record and the key change it contests; a compromised notice and each
   # record it names; two concurrent records each endorsing a different spend
   # of the same output of the account's own currency; and two concurrent
   # spends of one output, which the currency's issuer settles rather than a
-  # quorum (section 11).
+  # quorum (section 6).
   #
   # A quorum confirms the records it names and every record of the account
   # they rely on, and nothing else. A record that conflicts with a confirmed
@@ -278,7 +278,7 @@ module Agnostic
       end
     end
 
-    # Section 11: the issuer confirms the spend it endorses, while its own
+    # Section 6: the issuer confirms the spend it endorses, while its own
     # account is not disputed as the endorsing record sees it, and the
     # other spend is lost.
     def issuer_choices
@@ -347,7 +347,7 @@ module Agnostic
     end
   end
 
-  # The adjudicators in force for an account (section 3).
+  # The adjudicators in force for an account (section 7).
   class Adjudicators
     REQUIRED_RECORDS = 16
 
@@ -387,7 +387,7 @@ module Agnostic
     end
   end
 
-  # Section 11, the parts that more than one rule needs.
+  # Section 6, the parts that more than one rule needs.
   module Currency
     module_function
 

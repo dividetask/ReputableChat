@@ -16,7 +16,7 @@ class IngestSpec < Minitest::Test
     assert_equal :known, @ingest.submit(record).status
   end
 
-  # Guideline, section 10.
+  # Guideline, section 8.
   def test_a_record_far_ahead_of_the_servers_clock_is_refused
     refuse(post("bob", @bob, ack: [@bob], ts: @now + 601), /ahead of this server's clock/)
     accept(post("bob", @bob, ack: [@bob], ts: @now + 600))
@@ -40,7 +40,7 @@ class IngestSpec < Minitest::Test
   end
 
   def test_a_held_record_that_turns_out_invalid_is_dropped
-    parent = post("bob", @bob, ack: [@bob], body: "parent")
+    parent = post("bob", @bob, ack: [@bob], scores: rating("parent"))
     child = post("mallory", @bob, ack: [parent.digest])
     assert_equal :pending, @ingest.submit(child).status
     accept(parent)
@@ -49,7 +49,7 @@ class IngestSpec < Minitest::Test
   end
 
   def test_records_are_served_byte_identical
-    record = accept(post("bob", @bob, ack: [@bob], body: "café \u{1F600}"))
+    record = accept(post("bob", @bob, ack: [@bob], type: "reputablechat:identity:#{version}", body: "café \u{1F600}"))
     stored = @store.fetch(record.digest)
     assert_equal record.payload.b, stored.payload.b
     assert_equal record.signature, stored.signature

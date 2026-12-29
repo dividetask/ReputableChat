@@ -22,7 +22,7 @@ module Agnostic
       @genesis = genesis
     end
 
-    # One of STATES (section 1), or nil for a record this server does not hold.
+    # One of STATES (section 7), or nil for a record this server does not hold.
     def state(hash) = states([hash])[hash]
 
     # Several at once, sharing one view of the chain, which is most of the cost.

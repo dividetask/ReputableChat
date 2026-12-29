@@ -3,10 +3,13 @@
 require "rack/mock"
 require "tmpdir"
 require "agnostic/server"
+require "ratings"
 
 # Whole servers in one process, each with its own data directory, talking to
 # each other through their Rack apps rather than the network.
 module Servers
+  include Ratings
+
   Network = Struct.new(:apps) do
     def call(method, address, body, headers = {})
       uri = URI(address)

@@ -46,7 +46,7 @@ heartbeat:
   interval_seconds: "600"
 
 records:
-  # Guideline, section 10: refuse records whose ts is far from this server's
+  # Guideline, section 8: refuse records whose ts is far from this server's
   # clock. Only the future is checked; see server/README.md for why the past
   # is left to the split rule.
   max_future_seconds: "600"
