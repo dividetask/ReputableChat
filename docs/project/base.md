@@ -2,13 +2,18 @@
 
 **Status: draft.** Until it is adopted, [rules/v0.001.md](rules/v0.001.md) is the rules, and where the two differ that file is right.
 
-This is the layer every Reputation app shares: a chain of signed records that carries three things and no content.
+This is the layer every Reputation app shares: a chain of signed records that carries four things and no content.
 
 - **Reputation**: accounts, and the ratings they give each other.
+- **Currency**: tokens an account issues, and who holds them.
 - **Rules**: this document and its later versions.
 - **Addresses**: where servers can be reached.
 
-Messages, files and everything else an app handles stay on the server that serves them. A guideline is advice; everything else here is enforced.
+Messages, listings, files and everything else an app handles stay on the server that serves them.
+
+**Nothing on the chain is private.** Every record is public and permanent. As with Bitcoin, privacy comes only from obscurity: anyone may have as many accounts as they like, and using disposable ones makes tracking a person expensive, not impossible.
+
+A guideline is advice; everything else here is enforced.
 
 ## 1. Values
 
@@ -47,11 +52,11 @@ Every record carries these:
 | `ts` | timestamp | When the author says they signed; checked only between heartbeats. |
 | `body` | Text, at most 16,000 bytes | Empty, except where section 4 or 5 gives it a use. |
 
-Any record may also carry `endorse`: at most 256 record hashes, each in its history, that the author accepts. Every other field belongs to the record types below that name it. A record with any other field is invalid.
+Any record may also carry `endorse`: at most 256 record hashes, each in its history, that the author accepts. Any record but a heartbeat may carry `transfer`, which moves currency (section 6). Every other field belongs to the record types below that name it. A record with any other field is invalid.
 
 ## 4. Record types
 
-- **`identity`** declares an account. A first declaration sets its keys and may be signed with either. A later one replaces the one before it, except for `adjudicators`. The genesis record also carries `rules` (section 7). All of these are optional:
+- **`identity`** declares an account. A first declaration sets its keys and may be signed with either. A later one replaces the one before it, except for `adjudicators`. The genesis record also carries `rules` (section 8). All of these are optional:
   - `title`, the handle: Text of 1 to 64 bytes, not unique;
   - `body`, the bio;
   - `file`, the avatar: a list of one File;
@@ -59,8 +64,8 @@ Any record may also carry `endorse`: at most 256 record hashes, each in its hist
   - `adjudicators`: at most 16 account IDs, in the author's order, with no duplicates (section 5).
 - **`attestation`** rates accounts. It requires `scores`, a map of account ID to `reputation`, the author's rating of that account's messages, and `trust`, the author's rating of its ratings. Both are decimals from -1 to 1. Whether an account ID names a real declaration is not checked. It may carry `derived`, the same for accounts further away, calculated by any method. The two together are at most 1,048,576 canonical bytes. Guideline: an entry stands until a later attestation names that account again.
 - **`notice`** changes an account's keys or settles its disputes. It requires `kind`, one of the four in section 5.
-- **`heartbeat`** joins branches (section 6).
-- **`release`** changes the rules (section 7).
+- **`heartbeat`** joins branches (section 7).
+- **`release`** changes the rules (section 8).
 
 ## 5. Keys and disputes
 
@@ -75,7 +80,8 @@ A change takes effect at once but is **tentative** until confirmed. As seen by a
 
 - two concurrent changes of the same key of one account;
 - a key change, and a record signed with a key it superseded that has the change in its history;
-- a `compromised` notice, and each record it names. The notice says those records are not the account holder's. It requires `target`, at most 256 record hashes, naming records of one account, and is signed with one of that account's current keys or by one of its adjudicators.
+- a `compromised` notice, and each record it names. The notice says those records are not the account holder's. It requires `target`, at most 256 record hashes, naming records of one account, and is signed with one of that account's current keys or by one of its adjudicators;
+- two concurrent spends of the same output, or two concurrent records of an issuer that each endorse a different spend of the same output of its currency (section 6).
 
 **Disputed.** A record *relies on* another when it would not be valid without it; acknowledging is not relying. As seen by a record, a record is disputed when it conflicts with another in that history and neither is confirmed or void, or when it relies on a disputed record. An account is disputed while any of its records is.
 
@@ -88,9 +94,29 @@ A change takes effect at once but is **tentative** until confirmed. As seen by a
 3. If the account's disputed records include a key change signed with the master key, or a record signed with a key such a change replaced, each record it names is signed with the master key or with a key that a master-signed key change introduced. The keys of the first declaration do not count as introduced.
 4. The account posts it, signed with a key it does not void or make obsolete. Otherwise, an account with a record relying on one it settles posts it, once its history holds six heartbeats of a single author that each hold every endorsement it counts.
 
-**Outcome.** A quorum **confirms** the records it names and every record of the account they rely on. A disputed record that conflicts with a confirmed one is **void**, and so is any record that relies on a void one. Nothing else changes, and a dispute no quorum settles stays open. A void record stays on the chain and does nothing. When a key change is confirmed, every earlier key of that kind is obsolete: not void, but no longer able to sign.
+**Outcome.** A quorum **confirms** the records it names and every record of the account they rely on. A disputed record that conflicts with a confirmed one is **void**, and so is any record that relies on a void one. Nothing else changes, and a dispute stays open until it is settled. Two spends of one output are settled by the currency's issuer instead: a quorum can confirm neither until the issuer has chosen. A void record stays on the chain and does nothing. When a key change is confirmed, every earlier key of that kind is obsolete: not void, but no longer able to sign.
 
-## 6. Heartbeats
+## 6. Currency
+
+Any account may be a currency, named by its account ID and issued by that account. What it is worth is the issuer's business; the chain records only who holds it. An account becomes a currency with an identity declaration, first or later, that issues some.
+
+A `transfer` holds:
+
+- `currency`: the account ID of the currency moved;
+- `in`: the outputs it spends, 1 to 256, each named by the hash of the record that made it;
+- `out`: the outputs it makes, 1 to 256, each holding `value`, a decimal above zero, and `to`, an account ID. Sorted by `to`, with no two to the same account.
+
+An **output** belongs to its `to` and is spent whole, by a record of that account; change goes back as a new output.
+
+- **Moving** carries all three, and the values in `out` add up to exactly those spent.
+- **Issuing** carries `out` alone and makes the author's own currency, without limit.
+- **Destroying** carries `currency` and `in`, and destroys everything it spends.
+
+A record with a transfer is invalid if, as it sees the chain, the currency is not one; a `to` other than the author is not an account; or an output it spends is missing, belongs to another account, is of another currency, or is already spent. An issuing declaration makes its own account a currency.
+
+**Double spends.** So an output can be spent twice only by concurrent records. Both are valid and disputed until the issuer endorses one, in any record it signs: that one is confirmed and the other void. The issuer chooses for its own double spends too, but only while its account is not disputed as seen by the endorsing record. A record is invalid if it endorses both spends, or endorses one when its history already holds the issuer's choice of the other. An output made by a void record does not exist, and a spend of it is void.
+
+## 7. Heartbeats
 
 A heartbeat acknowledges many records at once, so branches rejoin. Anyone may publish them. Beyond the required fields and its signing key it may carry `endorse` and nothing else, and its `body` is empty.
 
@@ -100,6 +126,6 @@ A heartbeat acknowledges many records at once, so branches rejoin. Anyone may pu
 
 Guideline: servers refuse records whose `ts` is far from their own clock.
 
-## 7. New versions
+## 8. New versions
 
 A release starts a new version of the rules, carried in its `rules`: Text of 1 to 64,000 bytes, a complete rules document. Its `body` may say what changed. Only releases and the genesis record carry `rules`. Every record it acknowledges is of the previous version, and every record that acknowledges it is of its own. Otherwise a record acknowledges only records of its own version. A record must conform to the newest rules it acknowledges.
