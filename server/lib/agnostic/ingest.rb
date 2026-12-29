@@ -63,7 +63,7 @@ module Agnostic
       Result.new(status: :accepted, hash: record.digest)
     end
 
-    # Guideline, section 10: servers refuse records whose ts is far from their
+    # Guideline, section 7: servers refuse records whose ts is far from their
     # own clock. Checked toward the future only -- a record legitimately
     # arrives long after it was signed when a server catches up with a peer.
     def too_far_ahead(record)

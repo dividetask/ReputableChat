@@ -3,7 +3,7 @@
 require "json"
 
 module Agnostic
-  # Canonical JSON as section 1 of the rules defines it: keys sorted, no
+  # Canonical JSON as section 2 of the rules defines it: keys sorted, no
   # whitespace, UTF-8, and no floating-point numbers.
   #
   # The server never re-serializes a payload it stores. It parses the bytes it

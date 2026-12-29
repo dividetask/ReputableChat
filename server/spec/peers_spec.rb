@@ -30,7 +30,7 @@ class PeersSpec < Minitest::Test
   def test_the_peer_asks_for_every_record_of_the_history_it_lacks
     @alpha.heartbeat.beat
     @now += 600
-    3.times { |i| @alpha.ingest.submit(@alpha.host.sign("message", { "ack" => [@alpha.store.frontier.last.digest], "body" => "#{i}", "ts" => @now })) }
+    3.times { |i| @alpha.ingest.submit(@alpha.host.sign("attestation", { "ack" => [@alpha.store.frontier.last.digest], "body" => "", "scores" => rating("#{i}"), "ts" => @now })) }
     @alpha.heartbeat.beat
 
     @alpha.peers.sync(@alpha.heartbeat.previous)
@@ -40,7 +40,7 @@ class PeersSpec < Minitest::Test
 
   def test_records_accepted_between_heartbeats_are_pushed_with_the_next_one
     @alpha.beat_and_sync
-    note = @alpha.host.sign("message", { "ack" => [@alpha.heartbeat.previous.digest], "body" => "Hello.", "ts" => @now })
+    note = @alpha.host.sign("attestation", { "ack" => [@alpha.heartbeat.previous.digest], "body" => "", "scores" => rating("Hello."), "ts" => @now })
     assert_equal :accepted, @alpha.ingest.submit(note).status
     refute @beta.store.known?(note.digest)
 

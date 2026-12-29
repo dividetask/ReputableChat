@@ -4,7 +4,7 @@ require_relative "canonical"
 require_relative "rules"
 
 module Agnostic
-  # This server's heartbeats (section 10): records that acknowledge as much of
+  # This server's heartbeats (section 7): records that acknowledge as much of
   # the frontier as fits, so that branches rejoin.
   #
   # For now a heartbeat acknowledges every record this server holds that
@@ -68,7 +68,7 @@ module Agnostic
     end
 
     # A heartbeat whose history would hold both sides of a split is invalid
-    # (section 10). Leave out one side: the orphaned record and whatever holds
+    # (section 7). Leave out one side: the orphaned record and whatever holds
     # it -- unless this server's own chain holds it, in which case this server
     # is on that side and leaves out the heartbeat that orphaned it instead.
     def retry_without_splits(required, now, failed)

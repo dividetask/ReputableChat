@@ -3,7 +3,7 @@
 require_relative "spec_helper"
 require "agnostic/accounts"
 
-# The rules that turn on a record's history (sections 2, 3, 7, 8, 10 and 11).
+# The rules that turn on a record's history (sections 3 and 5 to 8).
 class HistoryRulesSpec < Minitest::Test
   include ChainHelpers
 
@@ -21,8 +21,8 @@ class HistoryRulesSpec < Minitest::Test
   # --- history and accounts -----------------------------------------------------
 
   def test_a_record_waits_for_what_it_acknowledges_then_joins
-    first = post("bob", @bob, ack: [@carol], body: "first")
-    second = post("bob", @bob, ack: [first.digest], body: "second")
+    first = post("bob", @bob, ack: [@carol], scores: rating("first"))
+    second = post("bob", @bob, ack: [first.digest], scores: rating("second"))
 
     assert_equal :pending, @ingest.submit(second).status
     accept(first)
@@ -45,7 +45,7 @@ class HistoryRulesSpec < Minitest::Test
   end
 
   def test_endorse_names_only_records_in_the_history
-    later = accept(post("carol", @carol, ack: [@carol], body: "later"))
+    later = accept(post("carol", @carol, ack: [@carol], scores: rating("later")))
     refuse(post("bob", @bob, ack: [@bob], endorse: [later.digest]), /endorse names a record outside/)
   end
 
@@ -53,8 +53,8 @@ class HistoryRulesSpec < Minitest::Test
 
   def test_a_superseded_key_still_signs_and_contests_the_change
     change = accept(notice("bob", @bob, "key-change", ack: [@carol], body: pub("bob-new")))
-    accept(post("bob-new", @bob, ack: [change.digest], body: "new key"))
-    contest = accept(post("bob", @bob, ack: [change.digest], body: "that was not me"))
+    accept(post("bob-new", @bob, ack: [change.digest], scores: rating("new key")))
+    contest = accept(post("bob", @bob, ack: [change.digest], scores: rating("that was not me")))
 
     assert @store.fetch(contest.digest).facts["contests"]
     later = post("carol", @carol, ack: [contest.digest])
@@ -81,7 +81,7 @@ class HistoryRulesSpec < Minitest::Test
     change = accept(notice("carol", @carol, "key-change", ack: [@carol], body: pub("carol-new")))
     refuse(notice("carol-new", @carol, "quorum", ack: [change.digest], target: [change.digest]), /more than half/)
 
-    endorsement = accept(post("tim", tim, ack: [change.digest], body: "Confirmed with Carol.", endorse: [change.digest]))
+    endorsement = accept(post("tim", tim, ack: [change.digest], scores: rating("Confirmed with Carol."), endorse: [change.digest]))
     quorum = accept(notice("carol-new", @carol, "quorum", ack: [endorsement.digest], target: [change.digest],
                                                        endorse: [endorsement.digest]))
 
@@ -136,7 +136,7 @@ class HistoryRulesSpec < Minitest::Test
   # owner's key change acknowledges the message the notice disowns, and the
   # message is void all the same.
   def test_a_quorum_confirms_what_it_names_and_what_that_relies_on_and_nothing_else
-    stolen = accept(post("carol", @carol, ack: [@carol], body: "send me your coins"))
+    stolen = accept(post("carol", @carol, ack: [@carol], scores: rating("send me your coins")))
     disowned = accept(notice("carol", @carol, "compromised", ack: [stolen.digest], target: [stolen.digest]))
     change = accept(notice("carol", @carol, "key-change", ack: [disowned.digest], body: pub("carol-new")))
     assert_equal "disputed", state(stolen)
@@ -150,7 +150,7 @@ class HistoryRulesSpec < Minitest::Test
   # RULE (yours): a compromised notice conflicts with each record it names.
   # Confirm the notice and they are void; confirm them and the notice is.
   def test_confirming_what_a_notice_names_voids_the_notice
-    mine = accept(post("carol", @carol, ack: [@carol], body: "really mine"))
+    mine = accept(post("carol", @carol, ack: [@carol], scores: rating("really mine")))
     false_alarm = accept(notice("tim", tim, "compromised", ack: [mine.digest], target: [mine.digest]))
     assert_equal "disputed", state(mine)
     assert_equal "disputed", state(false_alarm)
@@ -163,7 +163,7 @@ class HistoryRulesSpec < Minitest::Test
   # RULE (yours): the server polices what it enforces -- keys, spends -- by
   # itself; anything else is disputed only when a notice names it.
   def test_a_dispute_over_keys_leaves_the_accounts_other_records_alone
-    note = accept(post("carol", @carol, ack: [@carol], body: "an ordinary message"))
+    note = accept(post("carol", @carol, ack: [@carol], scores: rating("an ordinary message")))
     accept(notice("carol", @carol, "key-change", ack: [note.digest], body: pub("carol-a")))
     accept(notice("carol", @carol, "key-change", ack: [note.digest], body: pub("carol-b"), ts: @now + 1))
 
@@ -175,7 +175,7 @@ class HistoryRulesSpec < Minitest::Test
   def test_a_record_shares_the_fate_of_the_change_whose_key_signs_it
     mine = accept(notice("carol", @carol, "key-change", ack: [@carol], body: pub("carol-new")))
     theirs = accept(notice("carol", @carol, "key-change", ack: [@carol], body: pub("carol-thief"), ts: @now + 1))
-    signed = accept(post("carol-thief", @carol, ack: [theirs.digest], body: "with the stolen key"))
+    signed = accept(post("carol-thief", @carol, ack: [theirs.digest], scores: rating("with the stolen key")))
     assert_equal "disputed", state(signed)
 
     endorse_and_settle(mine, signer: "carol-new", ack: [mine, signed])
@@ -192,7 +192,7 @@ class HistoryRulesSpec < Minitest::Test
     refuse(notice("tim", tim, "quorum", ack: [both.digest], target: [mine.digest, theirs.digest].sort,
                                         endorse: [both.digest]), /two records that conflict/)
 
-    note = accept(post("carol", @carol, ack: [@carol], body: "unendorsed", ts: @now + 2))
+    note = accept(post("carol", @carol, ack: [@carol], scores: rating("unendorsed"), ts: @now + 2))
     one = accept(post("tim", tim, ack: [mine.digest, note.digest], endorse: [mine.digest], ts: @now + 3))
     refuse(notice("tim", tim, "quorum", ack: [one.digest], target: [mine.digest, note.digest].sort,
                                         endorse: [one.digest]), /each record it names/)
@@ -252,6 +252,44 @@ class HistoryRulesSpec < Minitest::Test
     assert_equal "confirmed", state(paid)
     assert_equal "void", state(disowned)
     assert_equal "valid", state(onward)
+  end
+
+  # Once the owner has used the master key, a quorum names only what that key
+  # reached -- and an adjudicator's notice against what it did not, since an
+  # adjudicator has no key of the account's to sign with, whichever of their
+  # own keys they used.
+  def test_an_adjudicators_notice_is_confirmed_after_the_owner_uses_the_master_key
+    judge = declare("judge", mpubkey: pub("judge-master")).digest
+    %w[judge judge-master].each do |signer|
+      field = signer == "judge" ? "pubkey" : "mpubkey"
+      erin, stolen, change = moved_with_the_master_key("erin-#{signer}", judge)
+      disowned = accept(notice(signer, judge, "compromised", ack: [stolen.digest], target: [stolen.digest], field: field))
+      endorsement = accept(post("judge", judge, ack: [change.digest, disowned.digest], endorse: [disowned.digest]))
+      accept(notice("erin-#{signer}-new", erin, "quorum", ack: [endorsement.digest], target: [disowned.digest],
+                                                          endorse: [endorsement.digest]))
+      assert_equal "void", state(stolen)
+    end
+  end
+
+  # The master key still prevails: the exemption does not reach a notice
+  # against what the master key signed.
+  def test_an_adjudicators_notice_against_the_master_key_is_not_confirmed
+    judge = declare("judge", mpubkey: pub("judge-master")).digest
+    erin, _, change = moved_with_the_master_key("erin", judge)
+    against = accept(notice("judge-master", judge, "compromised", ack: [change.digest], target: [change.digest], field: "mpubkey"))
+    endorsement = accept(post("judge", judge, ack: [against.digest], endorse: [against.digest]))
+    refuse(notice("erin", erin, "quorum", ack: [endorsement.digest], target: [against.digest],
+                                          endorse: [endorsement.digest]), /master-signed key change in dispute/)
+  end
+
+  # An account whose working key was stolen: a record the thief signed, and
+  # the change the owner made with the master key, which the thief contests.
+  def moved_with_the_master_key(name, judge)
+    account = declare(name, ack: [judge], mpubkey: pub("#{name}-master"), adjudicators: [judge]).digest
+    stolen = accept(post(name, account, ack: [account], scores: rating("the thief's friend")))
+    change = accept(notice("#{name}-master", account, "key-change", ack: [stolen.digest], body: pub("#{name}-new"),
+                                                                   field: "mpubkey"))
+    [account, stolen, accept(post(name, account, ack: [change.digest])) && change]
   end
 
   def test_compromised_is_signed_by_the_account_or_one_of_its_adjudicators
@@ -318,7 +356,7 @@ class HistoryRulesSpec < Minitest::Test
     one = accept(spend(arcade, arcade, ack: [arcade]))
     two = accept(spend(arcade, arcade, ack: [arcade], keep: "98", ts: @now + 1))
 
-    refuse(post("arcade", arcade, ack: [one.digest, two.digest], endorse: [one.digest, two.digest]), /both spends/)
+    refuse(post("arcade", arcade, ack: [one.digest, two.digest], endorse: [one.digest, two.digest].sort), /both spends/)
     choice = accept(post("arcade", arcade, ack: [one.digest, two.digest], endorse: [one.digest]))
     refuse(post("tim", tim, ack: [choice.digest], endorse: [two.digest]), /issuer chose the other/)
   end
@@ -340,7 +378,7 @@ class HistoryRulesSpec < Minitest::Test
   # publisher has beaten 256 times past it.
   def test_no_history_holds_a_record_and_the_heartbeat_that_orphaned_it
     beats = [accept(beat(ack: [@carol], ts: @now))]
-    stale = accept(post("carol", @carol, ack: [beats.first.digest], body: "left behind"))
+    stale = accept(post("carol", @carol, ack: [beats.first.digest], scores: rating("left behind")))
     257.times { beats << accept(beat(ack: [beats.last.digest], ts: @now += 480)) }
 
     joined_in_time = post("tim", tim, ack: [stale.digest, beats[255].digest])
@@ -352,7 +390,7 @@ class HistoryRulesSpec < Minitest::Test
   # longer one line, and the rule still holds.
   def test_no_history_holds_an_orphaned_record_after_its_publishers_heartbeats_forked
     beats = [accept(beat(ack: [@carol], ts: @now))]
-    stale = accept(post("carol", @carol, ack: [beats.first.digest], body: "left behind"))
+    stale = accept(post("carol", @carol, ack: [beats.first.digest], scores: rating("left behind")))
     accept(beat(ack: [beats.first.digest], ts: @now + 500)) # a twin of the next one
     257.times { beats << accept(beat(ack: [beats.last.digest], ts: @now += 480)) }
     refute_equal Float::INFINITY, @store.first_fork(@bob)

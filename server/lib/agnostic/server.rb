@@ -285,7 +285,7 @@ module Agnostic
     # What the host account's identity declaration says, from the settings.
     def profile = { "title" => settings.handle, "body" => settings.bio, "url" => settings.url }.compact
 
-    # A later declaration replaces the account's previous one (section 3), so
+    # A later declaration replaces the account's previous one (section 4), so
     # a changed handle, bio or url is published as a new one.
     def redeclare(host)
       current = store.by_account(host.id, kind: "identity").max_by(&:seq)

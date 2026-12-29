@@ -15,7 +15,7 @@ class UploadAuthSpec < Minitest::Test
     @alpha.ingest.submit(@beta.host.declaration) # beta is on alpha's chain
   end
 
-  def note(body) = @beta.host.sign("message", { "ack" => [@beta.host.id], "body" => body, "ts" => Time.now.to_i })
+  def note(body) = @beta.host.sign("attestation", { "ack" => [@beta.host.id], "body" => "", "scores" => rating(body), "ts" => Time.now.to_i })
 
   def upload(body, signer: @beta.host, ts: Time.now.to_i, path: "/api/records")
     signed_post(@alpha, path, body, signer: signer, ts: ts)

@@ -42,7 +42,7 @@ class LocalListenerSpec < Minitest::Test
     Rack::MockRequest.new(@alpha.app).post(path, env)
   end
 
-  def note = @beta.host.sign("message", { "ack" => [@beta.host.id], "body" => "hello", "ts" => Time.now.to_i })
+  def note = @beta.host.sign("attestation", { "ack" => [@beta.host.id], "body" => "", "scores" => rating("hello"), "ts" => Time.now.to_i })
 
   def nudge(**fields) = { "app" => "chat", "account" => @beta.host.id, "reputation" => "0.004", "trust" => "0" }
                              .merge(fields.transform_keys(&:to_s))
@@ -60,7 +60,7 @@ class LocalListenerSpec < Minitest::Test
   # RULE (yours): records from an app are judged against the rules exactly as
   # anyone's are; the listener only spares the signature.
   def test_a_record_on_the_local_listener_is_still_checked
-    forged = note.to_wire.merge("signature" => @alpha.host.sign("message", { "ack" => [@beta.host.id], "body" => "x", "ts" => 1 }).signature)
+    forged = note.to_wire.merge("signature" => @alpha.host.sign("attestation", { "ack" => [@beta.host.id], "body" => "", "scores" => rating("x"), "ts" => 1 }).signature)
     response = post("/api/records", { "records" => [forged] }, socket: accepted_on(@path))
     refute_equal "accepted", JSON.parse(response.body)["results"].first["status"]
   end
