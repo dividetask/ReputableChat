@@ -26,7 +26,7 @@ Reactions stay with the server that serves the messages they are on; what reache
 
 ## Rating somebody with no account
 
-A rating may be of an outside name, such as a Reddit user: the rules (section 4) fix one way to write it, so that everybody rating the same person rates the same subject. It counts as any rating does. An outside name publishes no ratings, so the walk ends there, and nobody can claim one: if the person later makes an account, that account starts with no reputation.
+A rating may be of an outside name, such as a Reddit user: the rules (section 4) suggest one way to write it, in the case the site displays, so that everybody rating the same person rates the same subject. It counts as any rating does. An outside name publishes no ratings, so the walk ends there, and nobody can claim one: if the person later makes an account, that account starts with no reputation.
 
 ## The vote curve
 

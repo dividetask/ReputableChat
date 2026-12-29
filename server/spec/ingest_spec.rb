@@ -16,7 +16,7 @@ class IngestSpec < Minitest::Test
     assert_equal :known, @ingest.submit(record).status
   end
 
-  # Guideline, section 7.
+  # Guideline, section 8.
   def test_a_record_far_ahead_of_the_servers_clock_is_refused
     refuse(post("bob", @bob, ack: [@bob], ts: @now + 601), /ahead of this server's clock/)
     accept(post("bob", @bob, ack: [@bob], ts: @now + 600))

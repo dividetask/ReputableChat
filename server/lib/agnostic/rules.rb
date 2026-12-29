@@ -228,10 +228,10 @@ module Agnostic
       end
     end
 
-    # Section 8: a release's rules are checked with the common fields.
+    # Section 9: a release's rules are checked with the common fields.
     def release_structure(_record, _problems); end
 
-    # Section 7.
+    # Section 8.
     def heartbeat_structure(record, problems) = empty_body(record, problems)
 
     # Section 6.
@@ -304,7 +304,7 @@ module Agnostic
       record.subject = record.account
     end
 
-    # Section 8: every record named shares this record's
+    # Section 9: every record named shares this record's
     # version, except that a release names records of the version before it.
     # The newest rules any record here acknowledges are therefore its own.
     def ack_versions(record, acked, problems)
@@ -506,7 +506,7 @@ module Agnostic
       []
     end
 
-    # Section 5: a record relies on another when it would not be valid without
+    # Section 7: a record relies on another when it would not be valid without
     # it. Noted as the check finds it, for a quorum to confirm with it.
     def relies(record, *hashes)
       record.facts["relies"] = (Array(record.facts["relies"]) | hashes.compact).sort
@@ -577,7 +577,7 @@ module Agnostic
       end
     end
 
-    # Section 7.
+    # Section 8.
     def heartbeat(record, view, problems)
       latest = view.newest_beat(record.account)
       previous = latest ? view.within(store.beats_at(record.account, latest)) : []
@@ -593,7 +593,7 @@ module Agnostic
       record.beat_index = (latest || 0) + 1
     end
 
-    # Section 7: no history holds both a record and a heartbeat that
+    # Section 8: no history holds both a record and a heartbeat that
     # orphaned it.
     def split(_record, view, problems)
       store.heartbeat_authors.each do |author|

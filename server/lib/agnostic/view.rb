@@ -154,7 +154,7 @@ module Agnostic
 
     # The records that introduced this key: the first declaration that set
     # it, or the changes of this kind that moved to it. A record signed with
-    # it relies on them (section 5).
+    # it relies on them (section 7).
     def introduced(field, key)
       from_first = @first && @first[field] == key ? [@first.digest] : []
       from_first + @changes[field].select { |c| c["body"] == key }.map(&:digest)
@@ -164,7 +164,7 @@ module Agnostic
 
     # A confirmed change's key is the confirmed key of its kind. It and every
     # earlier change of that kind along its acks are obsolete: neither
-    # tentative nor void, and no longer able to sign (section 5). Void
+    # tentative nor void, and no longer able to sign (section 7). Void
     # changes sign nothing.
     def settle(disputes)
       @changes.each do |field, changes|
@@ -180,7 +180,7 @@ module Agnostic
   end
 
   # What is disputed, confirmed and void among an account's records, as a
-  # view sees them (section 5).
+  # view sees them (section 7).
   #
   # Records conflict in pairs: two concurrent changes of the same key; a
   # record and the key change it contests; a compromised notice and each
@@ -347,7 +347,7 @@ module Agnostic
     end
   end
 
-  # The adjudicators in force for an account (section 5).
+  # The adjudicators in force for an account (section 7).
   class Adjudicators
     REQUIRED_RECORDS = 16
 

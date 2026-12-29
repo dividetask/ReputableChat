@@ -25,7 +25,8 @@ refuses what it does not define:
   and take it as what comes before the *first* dot.
 - **A payment or an endorsement** that used to ride on a message goes on an
   attestation, whose `scores` may be `{}`.
-- **An outside name can be rated**, under the hash section 4 describes.
+- **An outside name can be rated**, under the hash section 4 suggests: the
+  name in the case the site displays, as in `reddit.com:Example123`.
 - **The sections are renumbered**, and the development genesis is new, since
   it carries the rules: see `shared/genesis/development.json`. Keys, phrases,
   handle, bio, avatar and ts are the same.

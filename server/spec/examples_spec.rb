@@ -61,13 +61,13 @@ class ExamplesSpec < Minitest::Test
     accounts = Agnostic::Accounts.new(store: @store, genesis: @genesis)
     state = ->(prefix) { accounts.state(Examples.records.find { |r| r.digest.start_with?(prefix) }.digest) }
 
-    assert_equal "valid", state.call("314f5fc3"), "the thief's key change, which Dana's acknowledges but does not rely on"
-    assert_equal "void", state.call("da7cdfc7"), "the thief's attestation"
-    assert_equal "confirmed", state.call("4c608b97"), "Dana's key change"
-    assert_equal "confirmed", state.call("b852d06b"), "Alice's payment"
-    assert_equal "void", state.call("8f37c292"), "Alice's second spend"
-    assert_equal "void", state.call("46072ae0"), "the change made with Alice's stolen master key"
-    assert_equal "valid", state.call("e0ce1799"), "Alice's earlier change, which the named one does not rely on"
-    assert_equal "valid", state.call("ae75e037"), "the release Alice signed with that change's key"
+    assert_equal "valid", state.call("fba5ff79"), "the thief's key change, which Dana's acknowledges but does not rely on"
+    assert_equal "void", state.call("d71f3a67"), "the thief's attestation"
+    assert_equal "confirmed", state.call("906158e6"), "Dana's key change"
+    assert_equal "confirmed", state.call("1369adc6"), "Alice's payment"
+    assert_equal "void", state.call("6dd853dc"), "Alice's second spend"
+    assert_equal "void", state.call("b0d06155"), "the change made with Alice's stolen master key"
+    assert_equal "valid", state.call("a14b3216"), "Alice's earlier change, which the named one does not rely on"
+    assert_equal "valid", state.call("ee9aa78f"), "the release Alice signed with that change's key"
   end
 end

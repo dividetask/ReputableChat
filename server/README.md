@@ -87,7 +87,7 @@ it has caught up (see **Catching up**), and acknowledges the latest
 heartbeats it caught up to -- at most 16, heartbeats first, the genesis only
 when there is nothing else. A declaration acknowledging nothing newer than
 the genesis would be left behind by any server with more than 256 heartbeats
-(section 7), and could never be joined. Its handle, bio and `url` come from
+(section 8), and could never be joined. Its handle, bio and `url` come from
 `host:` in `config/server.yml`; when any of them changes, going live
 publishes a new declaration. The `url` is where other servers reach this one -- a server is
 known by its account, so a server that wants live updates from its peers
@@ -108,7 +108,7 @@ nothing for who wrote it: the server computes no reputation, so it has nothing
 to decide with. A release is never named, because a heartbeat of v0.001 may
 acknowledge only v0.001 records.
 
-If acknowledging everything would hold both sides of a split (section 7), it
+If acknowledging everything would hold both sides of a split (section 8), it
 leaves out the side its own account is not on.
 
 ## Syncing
@@ -177,7 +177,7 @@ those servers for its latest records -- what nothing on it acknowledges yet
 -- and fetches whatever of their history it lacks. If one of them holds a
 record the rules refuse for holding both sides of a split, or their latest
 records taken together hold a record and the heartbeat that orphaned it
-(section 7), the server stops and waits for its administrator to pick a side.
+(section 8), the server stops and waits for its administrator to pick a side.
 
 **Not listening until then.** Until a server has caught up -- and after a
 split, until a side is picked -- it has published nothing, not even its

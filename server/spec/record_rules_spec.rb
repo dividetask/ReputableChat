@@ -194,11 +194,11 @@ class RecordRulesSpec < Minitest::Test
   # RULE (yours): people without an account can be rated, under the SHA-256 of
   # their site and name. The rules' own example is held to its hash here.
   def test_an_outside_name_is_rated_under_the_hash_the_rules_give
-    subject = Digest::SHA256.hexdigest("reddit.com:example123")
+    subject = Digest::SHA256.hexdigest("reddit.com:Example123")
     text = File.read(File.expand_path("../../docs/project/rules/#{version}.md", __dir__), encoding: "UTF-8")
-    assert_includes text, "`reddit.com:example123`, rated under `#{subject}`"
+    assert_includes text, "`reddit.com:Example123`, rated under `#{subject}`"
     accept(note(scores: { subject => { "reputation" => "0.2", "trust" => "0" } }))
-    refuse(note(scores: { "reddit.com:example123" => { "reputation" => "0.2", "trust" => "0" } }), /scores entry/)
+    refuse(note(scores: { "reddit.com:Example123" => { "reputation" => "0.2", "trust" => "0" } }), /scores entry/)
   end
 
   def test_a_notice_is_of_one_of_the_four_kinds
